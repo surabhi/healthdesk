@@ -38,7 +38,7 @@ Why build it:
 | Generation | One `claude -p` call, Sonnet, **no tools** | The model may only use what the retriever gives it |
 | Agents | **None**, just a pipeline | A RAG project should show retrieval skill, not agent count |
 | Environment | Plain `.venv` (python3.12 + `pip install -e .`), no `uv`, no brew | Same setup as recall-watchdog |
-| Output | Markdown answer to stdout, plus a saved copy in `output/` | On-demand CLI, like the other projects |
+| Output | Markdown answer to stdout; a copy in `output/` only with `--save` (review I10) | On-demand CLI, like the other projects; health questions are sensitive |
 | Repo | Local git only until the user asks for a remote | Same as the other projects |
 
 
@@ -56,7 +56,7 @@ Why build it:
  chunk by section (~300–500 tokens, with a title header)      └──────┬────────┘   └────────┬─────────┘
         │                                                            └──── RRF fusion ─────┘
         ├──► SQLite: topics, chunks, FTS5 index                                 │ top 10 chunks (≤ 3 per topic first pass, then fill)
-        └──► embeddings.npy (fastembed, bge-small-en-v1.5)                      ▼
+        └──► embeddings.npz (fastembed, bge-small-en-v1.5)                      ▼
                                                                     context block with [C1]…[C8] ids
                                                                                 │ stdin
                                                                                 ▼
@@ -80,7 +80,7 @@ Why build it:
 | `download.py` | Finds the newest dated zip (tries today, then earlier days, up to 6), downloads it with `httpx`, checks it's a valid zip, keeps the last 2 copies in `data/raw/` |
 | `parse.py` | Streams the XML with `xml.etree.ElementTree.iterparse` → `Topic` records (§6). Keeps English topics only |
 | `chunk.py` | Splits each summary on its headings, packs pieces to ~300–500 tokens with ~50 tokens of overlap, and adds a header line `Topic: <title> (also called: …)` to every chunk |
-| `index.py` | Writes SQLite tables + the FTS5 index; computes embeddings in batches → `data/embeddings.npy` + `data/chunk_ids.npy` |
+| `index.py` | Writes SQLite tables + the FTS5 index; computes embeddings in batches → `data/embeddings.npz` (vectors + the build id, checked on load: review I9) |
 | `retrieve.py` | BM25 search, vector search, RRF fusion, per-topic diversity cap, score threshold |
 | `answer.py` | Builds the context block and prompt, runs `claude -p`, parses the JSON, calls the citation checker, renders Markdown |
 | `cite_check.py` | Normalizes citation formats, checks cited ids exist in the context, removes links the model wrote, counts uncited factual claims (meta sentences excluded), and owns the claim splitter the faithfulness judge uses; `answer.py` marks the answer ungrounded if nothing valid is cited |
@@ -197,7 +197,7 @@ healthdesk/
   tests/
     fixtures/mini_topics.xml   # ~15 real topics trimmed from the XML
     test_parse.py  test_chunk.py  test_retrieve.py  test_cite_check.py
-  data/                     # gitignored: raw zips, healthdesk.sqlite, embeddings.npy
+  data/                     # gitignored: raw zips, healthdesk.sqlite, embeddings.npz
   output/                   # gitignored: saved answers
   docs/PLAN.md
 ```
@@ -310,6 +310,11 @@ Built in phases 0–4, one local git commit per phase.
 - **Outcomes (I6):** the answer schema's `covered` bool became `coverage: full | partial | none`. `AskResult.outcome` is one of answered / partial / refused_floor / refused_model / ungrounded / claude_failed, and the eval shows it per answer and as a table per kind. Refusals list "Closest MedlinePlus topics", not "Sources".
 - **Coverage (I7):** `evals/realistic.toml` holds 20 everyday questions, with expected coverage set by SQL text search before any run. Results: 6 answered, 12 partial, 2 refused; 20/20 matched their expectation, 7 of them marked "either".
 - **README:** has a "What it can't answer" section: medicines, most lab results, symptom causes, U.S. guidance.
+
+**Reproducibility, index integrity, privacy (review I8–I10, 2026-12-04):**
+- **I8, provenance:** `run.call_json` returns the resolved model ids from the CLI's `modelUsage`. Every answer ends with an HTML-comment stamp (model id, `answerer.md` hash, data date, build time, fastembed version), and eval reports start with a provenance table. `requirements.lock` pins the exact versions.
+- **I9, index integrity:** embeddings moved to `embeddings.npz` (vectors plus a build id that is also in the DB meta). The Retriever refuses a mismatched build id, row count or embedding model, and asks for a refresh. The rebuild on 2026-12-04 gave identical retrieval numbers.
+- **I10, privacy:** `ask` saves only with `--save`, under a time + hash filename.
 
 **Known limits:** hybrid ties embeddings-only on the dev set, but helps on held-out rare terms (the difference is within the intervals); Claude often cites a group of 2–3 sentences instead of each sentence (3.4–3.9 uncited factual claims per answer after review I4's fixes, ~94% of them supported anyway per the judge); each question set is ~30 questions, so the intervals are wide.
 

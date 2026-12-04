@@ -41,3 +41,32 @@ def test_coverage_without_valid_citation_is_ungrounded(ask_with):
 
 def test_every_outcome_is_known(ask_with):
     assert set(answer.OUTCOMES) == {"answered", "partial", "refused_floor", "refused_model", "ungrounded", "claude_failed"}
+
+
+def test_nothing_is_saved_by_default(ask_with, tmp_path, monkeypatch):
+    # Review I10: health questions are sensitive, so saving is opt-in.
+    from healthdesk import config
+
+    monkeypatch.setattr(config, "OUTPUT_DIR", tmp_path / "output")
+    ask_with()
+    a = answer.ask("I have chest pain right now")
+    assert a.saved_to is None and not (tmp_path / "output").exists()
+
+
+def test_saved_file_name_does_not_contain_the_question(ask_with, tmp_path, monkeypatch):
+    from healthdesk import config
+
+    monkeypatch.setattr(config, "OUTPUT_DIR", tmp_path / "output")
+    ask_with()
+    a = answer.ask("I have chest pain right now", save=True)
+    assert a.saved_to and a.saved_to.exists()
+    assert "chest" not in a.saved_to.name and "pain" not in a.saved_to.name
+
+
+def test_answer_records_the_resolved_model(ask_with):
+    # Review I8: the alias "sonnet" is resolved by the CLI; the answer keeps the real id.
+    ask_with(claude=lambda q, s, note="": {"coverage": "full", "answer_markdown": "A fact [C1].",
+                                           "cited": ["C1"], "_models": ["claude-sonnet-5-5"]})
+    a = answer.ask("What is a stroke?")
+    assert a.models == ["claude-sonnet-5-5"]
+    assert "<!-- healthdesk: answer model claude-sonnet-5-5 · prompt answerer.md@" in a.markdown

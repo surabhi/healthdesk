@@ -1,5 +1,6 @@
 """ask: retrieve -> one grounded claude -p call -> citation check -> Markdown."""
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -12,6 +13,7 @@ from .cite_check import check
 from .index import read_meta
 from .retrieve import Retriever
 from .run import call_claude
+from .provenance import answer_stamp
 from .safety import MODEL_NOTE, banner, detect
 from .schemas import Hit
 
@@ -59,6 +61,7 @@ class AskResult:
     sources: list[str] = field(default_factory=list)  # the chunk texts sent as [C1], [C2]... (for the judge)
     links_removed: int = 0  # URLs/links the model wrote itself, removed by cite_check (should always be 0)
     outcome: str = "answered"  # one of OUTCOMES
+    models: list[str] = field(default_factory=list)  # resolved answer model ids (provenance, review I8)
     safety: str | None = None  # "crisis" / "emergency" when safety.detect fired and the banner was shown
 
 
@@ -130,10 +133,16 @@ def render(question: str, text: str, hits: list[Hit], cited: list[str], meta: di
     return "\n".join(lines)
 
 
+# WHAT: Saves an answer to output/ only when asked (`ask --save`), under a name made of the time and a
+#       short hash of the question, never the question's words.
+# WHY:  Health questions are sensitive ("I have chest pain right now...", "I want to kill myself"), so
+#       nothing is kept on disk by default, and a folder listing doesn't reveal what was asked
+#       (docs/ADVERSARIAL_REVIEW.md I10). The file itself still contains the question and answer.
+# WHO CALLS: ask, when save=True.
 def _save(question: str, markdown: str) -> Path:
     config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    slug = re.sub(r"[^a-z0-9]+", "-", question.lower()).strip("-")[:50] or "answer"
-    path = config.OUTPUT_DIR / f"{datetime.now():%Y-%m-%d_%H%M%S}_{slug}.md"
+    digest = hashlib.sha256(question.strip().encode()).hexdigest()[:8]
+    path = config.OUTPUT_DIR / f"{datetime.now():%Y-%m-%d_%H%M%S_%f}_{digest}.md"
     path.write_text(markdown + "\n")
     return path
 
@@ -149,7 +158,7 @@ def _with_banner(line: str, text: str) -> str:
 #       questions MedlinePlus doesn't cover. Claude gets one retry on a failed call (docs/PLAN.md §7).
 #       An answer with no valid citation is not shown as an answer.
 # WHO CALLS: main.cmd_ask, evals/run_eval.py.
-def ask(question: str, save: bool = True) -> AskResult:
+def ask(question: str, save: bool = False) -> AskResult:
     meta = read_meta()
     kind = detect(question)
     line = banner(kind)
@@ -190,10 +199,11 @@ def ask(question: str, save: bool = True) -> AskResult:
     else:
         text = rep.text
     text = _with_banner(line, text)
-    md = render(question, text, r.hits, rep.valid if ok else [], meta, covered=covered)
+    models = out.get("_models", [])
+    md = render(question, text, r.hits, rep.valid if ok else [], meta, covered=covered) + "\n\n" + answer_stamp(models, meta)
     return AskResult(
         markdown=md, covered=covered, ok=ok, cited=rep.valid, invalid_ids=rep.invalid,
         uncited_sentences=rep.uncited_sentences, saved_to=_save(question, md) if save else None,
         answer_text=text, redactions=redactions, sources=[h.text for h in r.hits], safety=kind,
-        links_removed=rep.links_removed, outcome=outcome,
+        links_removed=rep.links_removed, outcome=outcome, models=models,
     )

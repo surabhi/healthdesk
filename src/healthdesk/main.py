@@ -46,7 +46,7 @@ def cmd_search(args) -> int:
 def cmd_ask(args) -> int:
     from .answer import ask
 
-    result = ask(args.question, save=not args.no_save)
+    result = ask(args.question, save=args.save)
     print(result.markdown)
     if result.saved_to:
         print(f"\n(saved to {result.saved_to})", file=sys.stderr)
@@ -78,7 +78,10 @@ def main(argv: list[str] | None = None) -> int:
 
     a = sub.add_parser("ask", help="answer a health question with MedlinePlus citations")
     a.add_argument("question")
-    a.add_argument("--no-save", action="store_true", help="don't save the answer in output/")
+    a.add_argument(
+        "--save", action="store_true",
+        help="also save the answer in output/ (off by default: health questions are sensitive)",
+    )
     a.set_defaults(func=cmd_ask)
 
     e = sub.add_parser("eval", help="run the gold-set evaluation (retrieval; --answers also runs Claude)")

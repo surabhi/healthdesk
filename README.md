@@ -51,10 +51,13 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/healthdesk refresh      # ~6 min on an older Intel Mac (embedding is most of it); downloads ~5 MB data + ~65 MB model once
 ```
 
+To reproduce the eval numbers exactly, install the pinned versions instead: `.venv/bin/pip install -r requirements.lock && .venv/bin/pip install -e . --no-deps`.
+
 ## Use
 
 ```bash
-.venv/bin/healthdesk ask "What are the symptoms of menopause?"     # answer, also saved to output/
+.venv/bin/healthdesk ask "What are the symptoms of menopause?"     # answer on screen; nothing is saved
+.venv/bin/healthdesk ask --save "..."                              # also save it in output/ (file named by time + hash)
 .venv/bin/healthdesk search "change of life" -v                    # ranked chunks, no Claude call
 .venv/bin/healthdesk eval                                          # retrieval metrics (no Claude)
 .venv/bin/healthdesk eval --set test                               # held-out set (default: --set dev, the tuning set)
@@ -149,6 +152,13 @@ In an earlier run, a hand check of the judge's 6 "unsupported" verdicts found 4 
 
 A claim-by-claim hand check of 4 answers, done before the judge existed, found every claim supported by its cited source.
 
+## Reproducibility and privacy
+
+- **What made each answer:** every answer ends with an invisible HTML comment naming the model id that actually answered (the CLI resolves `sonnet` to, for example, `claude-sonnet-5-5`), a hash of `prompts/answerer.md`, the MedlinePlus data date, the index build time and the fastembed version. Eval reports start with the same provenance table, plus the judge model and the `claude` CLI version.
+- **Pinned versions:** `requirements.lock` holds the exact package versions the evals ran with.
+- **The index checks itself:** the embeddings file carries the build id of its database. healthdesk refuses to search, and asks you to run `refresh`, if the build ids, the chunk count or the embedding model don't match.
+- **Nothing is saved by default:** health questions are sensitive, so `ask` only writes to `output/` with `--save`. Saved files are named by time and a short hash, never by the question's words. Nothing else is stored, and `claude -p` runs with `--no-session-persistence`.
+
 ## Data and licensing
 
 Only the public-domain parts of the MedlinePlus Health Topics XML are indexed (titles, summaries, also-called names, groups, related topics). Copyrighted content licensed to NLM (A.D.A.M. encyclopedia, drug and herb monographs, images) is never fetched or indexed; external sites appear only as links. Source: MedlinePlus, National Library of Medicine.
@@ -172,6 +182,7 @@ src/healthdesk/   download, parse, chunk, index, retrieve, answer, safety (911/9
 prompts/          answerer.md (the system prompt), judge.md (the faithfulness judge, eval only)
 evals/            dev.toml (tuning), test.toml (held out), realistic.toml (everyday mix), run_eval.py, faithfulness.py + judge_calibration.toml, results/ (gitignored)
 tests/            unit tests + a 15-topic real-data fixture
-data/, output/    gitignored: index, model cache, raw downloads, saved answers
+data/, output/    gitignored: index, model cache, raw downloads, answers saved with --save
+requirements.lock exact package versions used for the eval numbers
 docs/PLAN.md      the plan and decisions
 ```

@@ -12,7 +12,7 @@ from healthdesk.parse import iter_topics
 def retriever(tmp_path_factory):
     d = tmp_path_factory.mktemp("index")
     build(iter_topics(FIXTURE), "2026-12-04", data_dir=d, embed=False, min_topics=0, log=lambda *_: None)
-    return Retriever(db_path=d / "healthdesk.sqlite", emb_path=d / "embeddings.npy")
+    return Retriever(db_path=d / "healthdesk.sqlite", emb_path=d / "embeddings.npz")
 
 
 def test_meta(retriever):

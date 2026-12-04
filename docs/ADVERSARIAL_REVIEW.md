@@ -277,7 +277,12 @@ Also, MedlinePlus is U.S. guidance. For example, the answer to "How often should
 - Name the corpus limits in the README ("no medicines, no lab tests, U.S. guidance").
 - Optional later: MedlinePlus Genetics and the NLM drug label API are public domain.
 
-### I8. Results can't be reproduced across model updates. **Reasoned**
+### I8. Results can't be reproduced across model updates. **Reasoned** · **FIXED 2026-12-04**
+
+> **Status:** Fixed.
+> - `run.call_json` returns the resolved model ids from `modelUsage` (verified: `haiku` → `claude-haiku-5-5`, `sonnet` → `claude-sonnet-5-5`).
+> - `provenance.py` stamps every answer with an HTML comment: model id, `answerer.md` hash, data date, build time, fastembed version. Eval reports open with a provenance table: answer and judge model ids, prompt hashes, index, fastembed (built vs installed) and the claude CLI version.
+> - `requirements.lock` pins all 40 packages. pyproject keeps ranges.
 
 `ANSWER_MODEL = "sonnet"` is a floating alias: today it resolved to Sonnet 5.5. Nothing records which model, prompt version or fastembed version produced an answer or an eval. Rerunning next month could change every number silently.
 
@@ -285,7 +290,13 @@ Also, MedlinePlus is U.S. guidance. For example, the answer to "How often should
 - Read the resolved model id from the `claude -p` JSON (`modelUsage`) and write it into saved answers and the eval header, with a hash of `answerer.md`.
 - Pin the dependencies with a lock file or `==` pins in a `requirements.lock`.
 
-### I9. The index trusts the embeddings file without checking it. **Reasoned**
+### I9. The index trusts the embeddings file without checking it. **Reasoned** · **FIXED 2026-12-04**
+
+> **Status:** Fixed.
+> - Embeddings are now `embeddings.npz`: the vectors plus a `build_id` that is also stored in the DB's meta table. `index.build` swaps the embeddings first, then the DB.
+> - The Retriever checks build id, row count and `embed_model` against settings, and asks for a refresh on any mismatch. The swap still isn't one atomic step, but a crash between the two replaces is now caught rather than silently mis-ranking.
+> - The old `.npy` index was refused with a clear message as expected, and the rebuild gave identical held-out retrieval numbers.
+> - Tests: `tests/test_index_integrity.py`.
 
 - `vector()` assumes row *i* of `embeddings.npy` is chunk rowid *i+1* (`retrieve.py:112`). This holds today (2,645 = 2,645), but nothing checks it when loading.
 - `build` swaps the DB and the `.npy` file in two separate steps (`index.py:104-108`). A crash or Ctrl-C between them leaves a new DB with old embeddings, which silently ranks the wrong chunks.
@@ -293,7 +304,12 @@ Also, MedlinePlus is U.S. guidance. For example, the answer to "How often should
 
 **Fix:** When the Retriever loads, assert `emb.shape[0] == meta.chunks` and `meta.embed_model == config.EMBED_MODEL`. If either fails, raise "run refresh". Store the chunk count in the `.npy` filename or in meta, so a mismatched pair can't load.
 
-### I10. Health questions are saved in plain text by default. **Reasoned**
+### I10. Health questions are saved in plain text by default. **Reasoned** · **FIXED 2026-12-04**
+
+> **Status:** Fixed.
+> - `ask` saves nothing unless you pass `--save`. Files are named `<time with microseconds>_<8-char hash>.md`, so a folder listing doesn't reveal the question; the microseconds also fix O9's same-second overwrite.
+> - Tests check that nothing is written by default and that the filename doesn't contain the question.
+> - One file from before the change, `output/2026-12-04_092801_what-is-preeclampsia.md`, is still there. It's gitignored and harmless, but delete it if you like.
 
 `ask` saves every question and answer to `output/` unless you pass `--no-save`. Questions like "I have chest pain right now…" or "I want to kill myself" stay on disk with a timestamp. The folder is gitignored, but this is still sensitive personal data kept by default, against the project-wide "no sensitive data" rule.
 

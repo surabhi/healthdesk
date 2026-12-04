@@ -17,6 +17,7 @@ from healthdesk import config
 from healthdesk.cite_check import split_claims  # shared with the uncited count  # noqa: F401
 from healthdesk.run import call_json, command
 
+JUDGE_MODELS: set[str] = set()  # resolved judge model ids seen in this run (for the report's provenance)
 LABELS = ("supported", "definition", "partial", "unsupported", "meta")
 CITE = re.compile(r"\[(C\d+)\]")
 JUDGE_SCHEMA = {
@@ -66,7 +67,9 @@ def judge_answer(sources: list[str], claims: list[dict]) -> list[dict]:
         f"Judge the {len(claims)} claims on stdin against their sources.",
         "judge.md", JUDGE_SCHEMA, config.JUDGE_MODEL, config.JUDGE_BUDGET_USD,
     )
-    verdicts = call_json(cmd, judge_input(sources, claims))["verdicts"]
+    out = call_json(cmd, judge_input(sources, claims))
+    JUDGE_MODELS.update(out.get("_models", []))
+    verdicts = out["verdicts"]
     if [v["n"] for v in verdicts] != list(range(1, len(claims) + 1)):
         raise RuntimeError(f"the judge returned verdicts {[v['n'] for v in verdicts]} for {len(claims)} claims")
     return [{**c, "label": v["label"], "unsupported_part": v["unsupported_part"]} for c, v in zip(claims, verdicts)]

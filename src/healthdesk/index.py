@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import uuid
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -28,6 +29,12 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
 
+def _fastembed_version() -> str:
+    from importlib.metadata import version
+
+    return version("fastembed")
+
+
 def _embedder():
     from fastembed import TextEmbedding  # imported lazily: loading onnxruntime takes ~1 s
 
@@ -41,7 +48,8 @@ def embed_passages(texts: list[str]) -> np.ndarray:
 
 
 # WHAT: Builds a fresh index from topics into a temporary folder, checks it, then swaps it in place of
-#       the old one. Embeddings are rows of embeddings.npy in chunk rowid order (row i = rowid i+1).
+#       the old one. Embeddings are rows of embeddings.npz["vectors"] in chunk rowid order (row i =
+#       rowid i+1); the npz also holds the build id written to the DB's meta table.
 # WHY:  Always rebuilding from scratch keeps the index simple and reproducible (about a minute). The
 #       swap means a failed or half-finished refresh never leaves a broken index behind; the sanity
 #       gate (MIN_TOPICS) keeps the old index if the download looks wrong (docs/PLAN.md §7).
@@ -88,20 +96,27 @@ def build(
         db.close()
         shutil.rmtree(tmp)
         raise RuntimeError(f"Only {n_topics} topics in the download (expected {min_topics}+); kept the old index.")
+    build_id = uuid.uuid4().hex[:12]
     meta = {
+        "build_id": build_id,  # also saved inside embeddings.npz, so a mismatched pair is caught (I9)
         "source_date": source_date,
         "built_at": datetime.now().isoformat(timespec="seconds"),
         "topics": str(n_topics),
         "chunks": str(len(texts)),
         "embed_model": config.EMBED_MODEL if embed else "",
+        "fastembed_version": _fastembed_version() if embed else "",
     }
     db.executemany("INSERT INTO meta VALUES (?,?)", meta.items())
     db.commit()
     db.close()
     if embed:
         log(f"Embedding {len(texts)} chunks with {config.EMBED_MODEL} (first run downloads the model, ~70 MB)...")
-        np.save(tmp / config.EMB_PATH.name, embed_passages(texts))
-    for name in (config.DB_PATH.name, config.EMB_PATH.name):
+        np.savez(tmp / config.EMB_PATH.name, vectors=embed_passages(texts), build_id=np.array(build_id))
+    for old in ("embeddings.npy",):  # the pre-I9 format
+        (data_dir / old).unlink(missing_ok=True)
+    # Embeddings first, then the DB. The two replaces aren't one atomic step, but a crash between them
+    # leaves files with different build ids, which the Retriever refuses to load (review I9).
+    for name in (config.EMB_PATH.name, config.DB_PATH.name):
         if (tmp / name).exists():
             (tmp / name).replace(data_dir / name)
         elif (data_dir / name).exists():

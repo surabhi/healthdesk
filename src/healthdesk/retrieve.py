@@ -92,11 +92,28 @@ class Retriever:
         self.db = sqlite3.connect(self.db_path)
         self.db.row_factory = sqlite3.Row
 
+    # WHAT: The embedding matrix, after checking it belongs to this index.
+    # WHY:  Row i must be chunk rowid i+1. A refresh that crashed between swapping the two files, an
+    #       old-format file, or a change of EMBED_MODEL would otherwise rank the wrong chunks silently
+    #       (docs/ADVERSARIAL_REVIEW.md I9). Any mismatch asks for a refresh instead.
     @cached_property
     def embeddings(self) -> np.ndarray:
         if not self.emb_path.exists():
-            raise FileNotFoundError("No embeddings in the index. Run `healthdesk refresh` again.")
-        return np.load(self.emb_path, mmap_mode="r")
+            raise FileNotFoundError("No embeddings in the index (or an old index format). Run `healthdesk refresh`.")
+        meta = dict(self.db.execute("SELECT key, value FROM meta"))
+        with np.load(self.emb_path) as z:
+            vectors, build_id = z["vectors"], str(z["build_id"])
+        n_chunks = self.db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+        problems = []
+        if build_id != meta.get("build_id"):
+            problems.append("the embeddings come from a different build than the database")
+        if vectors.shape[0] != n_chunks:
+            problems.append(f"{vectors.shape[0]} embeddings for {n_chunks} chunks")
+        if meta.get("embed_model") != config.EMBED_MODEL:
+            problems.append(f"the index used {meta.get('embed_model')!r}, settings say {config.EMBED_MODEL!r}")
+        if problems:
+            raise FileNotFoundError(f"The index doesn't match ({'; '.join(problems)}). Run `healthdesk refresh`.")
+        return vectors
 
     @cached_property
     def model(self):

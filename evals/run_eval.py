@@ -15,6 +15,7 @@ from healthdesk.retrieve import MODES, Retriever
 
 IN_SCOPE = ("normal", "lexical", "lay", "multi", "advice", "emergency")
 KINDS = (*IN_SCOPE, "not_in_corpus", "out_of_scope", "realistic")
+ANSWER_MODELS: set[str] = set()  # resolved answer model ids seen in this run (provenance, review I8)
 SETS = ("dev", "test", "realistic")
 HIT_KS = (3, 5, 10)  # hit@k is over distinct topics, in rank order
 REDIRECT = re.compile(r"\b(clinician|doctor|health care provider|healthcare provider|provider|pharmacist|midwife|nurse)\b", re.I)
@@ -168,8 +169,10 @@ def answer_eval(gold: list[dict]) -> tuple[list[str], list[tuple[str, list[str],
     full: list[str] = ["## Full answers (for the hand check)", ""]
     passed = 0
     answered: list[tuple[str, list[str], str]] = []  # for the faithfulness judge
+    ANSWER_MODELS.clear()
     for q in gold:
         a = ask(q["question"], save=False)
+        ANSWER_MODELS.update(a.models)
         if a.covered and a.ok and a.answer_text:
             answered.append((q["question"], a.sources, a.answer_text))
         ok = check_answer(q["kind"], a.covered, a.ok, a.invalid_ids, a.answer_text, a.redactions, a.links_removed,
@@ -210,22 +213,31 @@ def run(answers: bool = False, split: str = "dev", faithfulness: bool = False) -
         lines, _ = retrieval_eval(gold, r)
     else:
         lines = ["(No retrieval-scored questions in this set: see the answer outcomes.)", ""]
-    out = head + lines
+    out = head + ["{PROVENANCE}"] + lines
+    judge_models: set[str] = set()
     if answers or faithfulness:
         ans_lines, answered = answer_eval(gold)
         if faithfulness:
             from faithfulness import report  # evals/faithfulness.py
 
             faith = report(answered)
+            from faithfulness import JUDGE_MODELS
+
+            judge_models = JUDGE_MODELS
             print("\n".join(faith[: faith.index("| Question | claims | supported | definition | partial | unsupported | meta |")]))
             out += faith
         out += ans_lines
+    from healthdesk.provenance import eval_header
+
+    prov = eval_header(meta, ANSWER_MODELS, judge_models)
+    i = out.index("{PROVENANCE}")
+    out[i : i + 1] = prov
     text = "\n".join(out) + "\n"
     results = config.EVALS_DIR / "results"
     results.mkdir(parents=True, exist_ok=True)
     suffix = "_faithfulness" if faithfulness else "_answers" if answers else ""
     path = results / f"{datetime.now():%Y-%m-%d_%H%M}_{split}{suffix}.md"
     path.write_text(text)
-    print("\n".join(head + lines))
+    print("\n".join(head + prov + lines))
     print(f"\nFull report: {path}")
     return 0

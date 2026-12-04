@@ -55,7 +55,8 @@ def build_command(question: str, model: str = config.ANSWER_MODEL, note: str = "
     return command(prompt, "answerer.md", ANSWER_SCHEMA, model, config.MAX_BUDGET_USD)
 
 
-# WHAT: Runs one command with `stdin` as input and returns the structured output dict.
+# WHAT: Runs one command with `stdin` as input and returns the structured output dict, plus
+#       "_models": the resolved model ids from the CLI's `modelUsage`.
 # WHY:  ANTHROPIC_API_KEY is removed from the environment so the CLI uses the user's Claude
 #       subscription login, never API billing (a project-wide rule). Raises RuntimeError with a short
 #       reason on any failure, which main prints without a traceback.
@@ -78,7 +79,9 @@ def call_json(cmd: list[str], stdin: str) -> dict:
         raise RuntimeError(f"claude -p failed (exit {proc.returncode}): {msg}") from None
     if out.get("is_error") or out.get("subtype") != "success" or "structured_output" not in out:
         raise RuntimeError(f"claude -p didn't return an answer: {out.get('subtype')} {str(out.get('result', ''))[:200]}")
-    return out["structured_output"]
+    # The model ids that actually answered: "--model sonnet" is a floating alias, so results record
+    # the resolved id (e.g. claude-sonnet-5-5) to stay reproducible (docs/ADVERSARIAL_REVIEW.md I8).
+    return {**out["structured_output"], "_models": sorted((out.get("modelUsage") or {}).keys())}
 
 
 def call_claude(question: str, sources: str, model: str = config.ANSWER_MODEL, note: str = "") -> dict:
