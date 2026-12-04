@@ -1,14 +1,17 @@
 """healthdesk command line: refresh, search, ask, eval."""
 
 import argparse
+import sqlite3
 import sys
 import time
+
+import httpx
 
 from . import config
 
 
 def cmd_refresh(args) -> int:
-    from .download import fetch_latest, open_xml
+    from .download import date_from_name, fetch_latest, open_xml
     from .index import build
     from .parse import iter_topics
 
@@ -16,7 +19,8 @@ def cmd_refresh(args) -> int:
     if args.file:
         from pathlib import Path
 
-        zip_path, date = Path(args.file), Path(args.file).stem.rsplit("_", 1)[-1]
+        zip_path = Path(args.file)
+        date = date_from_name(zip_path)
     else:
         zip_path, date = fetch_latest()
     skipped: dict = {}
@@ -101,11 +105,16 @@ def main(argv: list[str] | None = None) -> int:
     e.set_defaults(func=cmd_eval)
 
     args = p.parse_args(argv)
+    # Expected failures print one line, not a traceback (docs/ADVERSARIAL_REVIEW.md O1).
     try:
         return args.func(args)
-    except (FileNotFoundError, RuntimeError) as exc:
+    except (FileNotFoundError, RuntimeError, ValueError) as exc:
         print(f"healthdesk: {exc}", file=sys.stderr)
-        return 1
+    except httpx.HTTPError as exc:
+        print(f"healthdesk: network error ({type(exc).__name__}: {exc}). Check your connection.", file=sys.stderr)
+    except sqlite3.Error as exc:
+        print(f"healthdesk: the index couldn't be read ({exc}). Run `healthdesk refresh`.", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":

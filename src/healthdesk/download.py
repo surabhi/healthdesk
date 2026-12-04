@@ -2,8 +2,11 @@
 
 import re
 import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
+from typing import IO
 
 import httpx
 
@@ -78,8 +81,35 @@ def _prune() -> None:
         old.unlink()
 
 
-def open_xml(zip_path: Path):
-    """Open the XML inside the zip as a binary stream (for parse.iter_topics)."""
-    z = zipfile.ZipFile(zip_path)
-    name = next(n for n in z.namelist() if n.endswith(".xml"))
-    return z.open(name)
+# WHAT: The MedlinePlus data date in a topics zip's file name, e.g. "2026-12-04".
+# WHY:  `refresh --file` takes any path; a wrong name used to become the index's source date and crash
+#       `ask` later on date.fromisoformat (docs/ADVERSARIAL_REVIEW.md O2). Raises ValueError instead.
+# WHO CALLS: main.cmd_refresh.
+def date_from_name(zip_path: Path) -> str:
+    m = ZIP_NAME.fullmatch(zip_path.name)
+    try:
+        if m:
+            return date.fromisoformat(m.group(1)).isoformat()
+    except ValueError:
+        pass
+    raise ValueError(
+        f"{zip_path.name!r} isn't a MedlinePlus topics file. "
+        "Expected a name like mplus_topics_compressed_2026-12-04.zip."
+    )
+
+
+# WHAT: Opens the XML inside the zip as a binary stream (for parse.iter_topics), and closes both the
+#       stream and the zip afterwards (docs/ADVERSARIAL_REVIEW.md O8).
+# WHO CALLS: main.cmd_refresh.
+@contextmanager
+def open_xml(zip_path: Path) -> Iterator[IO[bytes]]:
+    try:
+        z = zipfile.ZipFile(zip_path)
+    except zipfile.BadZipFile:
+        raise ValueError(f"{zip_path.name} isn't a valid zip file.") from None
+    with z:
+        name = next((n for n in z.namelist() if n.endswith(".xml")), None)
+        if name is None:
+            raise ValueError(f"{zip_path.name} has no XML file inside.")
+        with z.open(name) as xml:
+            yield xml
