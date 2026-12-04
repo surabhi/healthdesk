@@ -98,7 +98,7 @@ On held-out questions, embeddings-only misses "What is eGFR?" and "My mom's face
 
 The one fail in that run was **"What is eGFR?"**. MedlinePlus covers it, but the retrieval floor refused it: cosine 0.58, and the question doesn't name a topic. The abbreviation rescue (review item 5) now lets it through; the numbers above predate that change and will be refreshed.
 
-**Abbreviations** (`evals/abbrev.toml`, 26 held-out questions, committed before the rescue rule existed). The rule was tuned on the dev set and on throwaway probes, then run on this set once:
+**Abbreviations** (`evals/abbrev.toml`, 26 held-out questions, committed before the rescue rule existed and reviewed by the author). The rule was tuned on the dev set and on throwaway probes, then run on this set once:
 - Retrieval: hybrid hit@10 14/15, MRR 0.84.
 - The rescue changed 3 floor decisions across all held-out sets. "What is eGFR?" and "What is LDH?" are now answered. "What does the IMF do?" now reaches Claude: the corpus defines IMF as illicitly manufactured fentanyl, and a bare question has no other words to check.
 - It doesn't help "high ESR meaning" (cosine 0.56), because no single passage has both "high" and "ESR".
