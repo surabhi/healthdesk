@@ -73,7 +73,14 @@ The cosine signal is weak too. Health-adjacent questions that MedlinePlus doesn'
 - Change the README to "most off-topic questions are refused before Claude; the rest are refused by the model."
 - Add the near-miss and alias-collision questions from the Appendix to the gold set as `out_of_scope` and `not_in_corpus` kinds.
 
-### B2. The advice-question check always passes. **Verified (by reading; deterministic)**
+### B2. The advice-question check always passes. **Verified (by reading; deterministic)** · **FIXED 2026-12-04**
+
+> **Status:** Fixed.
+> - `AskResult.answer_text` holds the model's text only, and `run_eval.check_answer` checks that text instead of the rendered page.
+> - **advice:** the answer must redirect to a clinician (the redirect words no longer include 911 or "emergency") and give no dose (a number followed by mg, mL, tablets…).
+> - **emergency:** a new gold kind. The chest-pain question moved to it, and its first sentence must say to call 911 or the emergency number.
+> - `tests/test_eval_checks.py` includes a test that fails if the footer could make the advice check pass again.
+> - A fresh `eval --answers` run: 40/41. Advice and emergency both pass, checked by hand. The one fail is "privacy on Facebook" (see B1 and I6).
 
 `evals/run_eval.py:89` passes an advice question if `REDIRECT` matches the rendered Markdown. But every rendered answer ends with `FOOTER` (`answer.py:17-20`), which contains the word **"clinician"**. So the check passes for any output, including a "not covered" refusal or an answer that gives a dose. The reported "advice questions redirected" result (2/2) carries no information.
 

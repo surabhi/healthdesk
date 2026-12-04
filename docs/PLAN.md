@@ -286,7 +286,7 @@ Built in phases 0–4, one local git commit per phase.
 | Retrieval floor | threshold on BM25 + vector | cosine ≥ 0.60, OR a title / multi-word / acronym name match with cosine ≥ 0.50 | Off-topic best cosine 0.50–0.54; in-scope 0.67–0.92. Changed after review B1: any alias used to override the cosine, so "crypto", "battery" and "period" let off-topic questions through |
 | Gold set format | YAML | TOML | Standard library parser, no extra dependency |
 
-**Results:** hybrid hit@10 29/29 (MRR 0.89), BM25-only 26/29 (0.85), embeddings-only 29/29 (0.89); off-topic refused 4/4 without calling Claude (after the B1 fix, 10/12 with 8 alias-collision questions added); answers 33/33 pass the code checks with 0 invalid citation ids. A hand check of 4 answers claim by claim found every claim supported.
+**Results:** hybrid hit@10 29/29 (MRR 0.89), BM25-only 26/29 (0.85), embeddings-only 29/29 (0.89); off-topic refused 4/4 without calling Claude (after the B1 fix, 10/12 with 8 alias-collision questions added); answers 33/33 pass the code checks with 0 invalid citation ids (after the B1 and B2 fixes, with the stricter advice and emergency checks: 40/41; the fail is the Facebook-privacy question, which Claude partly answers). A hand check of 4 answers claim by claim found every claim supported.
 
 **Known limits:** hybrid ties embeddings-only on this set (BM25 isn't adding measurable recall yet); Claude often cites a group of 2–3 sentences instead of each sentence (~5 uncited sentences per answer); the gold set is small and was used for tuning, so a held-out set would give fairer numbers.
 

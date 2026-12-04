@@ -33,6 +33,10 @@ class AskResult:
     invalid_ids: list[str] = field(default_factory=list)
     uncited_sentences: int = 0
     saved_to: Path | None = None
+    # The model's answer text only (citations checked; no title, sources or footer). Empty when the
+    # retrieval floor answered "not covered" without calling Claude. The eval checks this, not
+    # `markdown`, because the footer always says "clinician" (docs/ADVERSARIAL_REVIEW.md B2).
+    answer_text: str = ""
 
 
 @lru_cache(maxsize=1)
@@ -130,4 +134,5 @@ def ask(question: str, save: bool = True) -> AskResult:
     return AskResult(
         markdown=md, covered=covered, ok=ok, cited=rep.valid, invalid_ids=rep.invalid,
         uncited_sentences=rep.uncited_sentences, saved_to=_save(question, md) if save else None,
+        answer_text=text,
     )

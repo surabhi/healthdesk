@@ -56,7 +56,7 @@ Run `refresh` now and then: MedlinePlus publishes new files Tuesday–Saturday, 
 
 ## Evaluation (2026-12-04)
 
-41 hand-written questions in `evals/gold.toml`: 19 normal (9 women's health), 5 everyday-wording, 3 multi-topic, 12 off-topic (8 of them contain a topic alias such as "crypto" or "labor"), 2 personal-advice.
+41 hand-written questions in `evals/gold.toml`: 19 normal (9 women's health), 5 everyday-wording, 3 multi-topic, 12 off-topic (8 of them contain a topic alias such as "crypto" or "labor"), 1 personal-advice, 1 emergency.
 
 | Retrieval mode | hit@10 | MRR | off-topic refused before Claude |
 |---|---|---|---|
@@ -64,7 +64,13 @@ Run `refresh` now and then: MedlinePlus publishes new files Tuesday–Saturday, 
 | BM25 only | 26/29 | 0.85 | n/a |
 | embeddings only | 29/29 | 0.89 | 10/12 |
 
-Answers (run on the first 33 questions, before the 8 alias questions were added): 33/33 pass the code checks (in-scope answered with valid citations, 0 invalid citation ids, off-topic refused, advice questions redirected). A claim-by-claim hand check of 4 answers found every claim supported by its cited source.
+Answers: 40/41 pass the code checks. The code checks the model's answer text, not the footer (which always mentions a clinician):
+- in-scope: answered, with valid citations (0 invalid citation ids)
+- off-topic: refused
+- advice: redirects to a clinician and gives no dose
+- emergency: the first sentence says to call 911
+
+The one fail is "How do I protect my privacy on Facebook?": it passes the retrieval floor on cosine alone, and Claude answers the small part the health sources cover instead of refusing. A claim-by-claim hand check of 4 answers found every claim supported by its cited source.
 
 Caveats: the settings (candidate pool, per-topic cap, top-k, cutoff) were tuned on this same gold set, so these numbers are optimistic. On this set hybrid ties embeddings-only; BM25 isn't adding measurable recall yet. Claude often cites a group of 2–3 sentences rather than every sentence (the eval counts ~5 uncited sentences per answer).
 
