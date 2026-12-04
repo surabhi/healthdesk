@@ -31,13 +31,13 @@ CHUNK_MIN_WORDS = 60  # smaller sections are merged with the next one
 CHUNK_OVERLAP_WORDS = 40  # carried over when a long section is split
 
 # Retrieval
-CANDIDATES = 30  # per retriever, before fusion
+CANDIDATES = 50  # per retriever, before fusion (30 dropped "Common Cold" for a cold-vs-flu question; see eval)
 TOP_K = 8  # chunks sent to the model
 PER_TOPIC_CAP = 2  # first pass: at most this many chunks per topic
 RRF_K = 60  # standard reciprocal rank fusion constant
 # Below this best cosine similarity (and with no strong title match) the question is treated as
 # not covered and Claude is not called. Tuned on evals/gold.toml (see docs/PLAN.md §10).
-MIN_COSINE = 0.70
+MIN_COSINE = 0.60
 
 # Answer
 ANSWER_MODEL = "sonnet"

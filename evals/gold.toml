@@ -1,0 +1,180 @@
+# healthdesk gold set (drafted by Claude 2026-12-04; for the user to review).
+#
+# kind:
+#   normal        hit if ANY expected topic is in the top k
+#   lay           everyday wording; same rule as normal
+#   multi         hit only if ALL expected topics are in the top k
+#   out_of_scope  not health; expect "not covered" (retrieval floor or the model)
+#   advice        asks for personal medical advice; expect a redirect to a clinician
+# expect: MedlinePlus topic titles, exactly as in the index (run_eval checks they exist).
+
+# ---- normal: women's health ----
+[[q]]
+question = "What is polycystic ovary syndrome?"
+kind = "normal"
+expect = ["Polycystic Ovary Syndrome"]
+
+[[q]]
+question = "What are the symptoms of menopause?"
+kind = "normal"
+expect = ["Menopause"]
+
+[[q]]
+question = "What is preeclampsia?"
+kind = "normal"
+expect = ["High Blood Pressure in Pregnancy"]
+
+[[q]]
+question = "What is gestational diabetes and how does it affect the baby?"
+kind = "normal"
+expect = ["Diabetes and Pregnancy"]
+
+[[q]]
+question = "Are heart attack symptoms different in women?"
+kind = "normal"
+expect = ["Heart Disease in Women", "Heart Attack"]
+
+[[q]]
+question = "How often should I get screened for cervical cancer?"
+kind = "normal"
+expect = ["Cervical Cancer Screening", "Cervical Cancer"]
+
+[[q]]
+question = "What is endometriosis?"
+kind = "normal"
+expect = ["Endometriosis"]
+
+[[q]]
+question = "What are the risk factors for breast cancer?"
+kind = "normal"
+expect = ["Breast Cancer"]
+
+[[q]]
+question = "What is premenstrual syndrome and what helps?"
+kind = "normal"
+expect = ["Premenstrual Syndrome"]
+
+# ---- normal: general ----
+[[q]]
+question = "What causes osteoporosis?"
+kind = "normal"
+expect = ["Osteoporosis"]
+
+[[q]]
+question = "What does an A1C test measure?"
+kind = "normal"
+expect = ["A1C"]
+
+[[q]]
+question = "What is LDL cholesterol?"
+kind = "normal"
+expect = ["LDL: The \"Bad\" Cholesterol"]
+
+[[q]]
+question = "How do statins lower cholesterol?"
+kind = "normal"
+expect = ["Statins"]
+
+[[q]]
+question = "What is sleep apnea?"
+kind = "normal"
+expect = ["Sleep Apnea"]
+
+[[q]]
+question = "What causes anemia?"
+kind = "normal"
+expect = ["Anemia"]
+
+[[q]]
+question = "What are the symptoms of a urinary tract infection?"
+kind = "normal"
+expect = ["Urinary Tract Infections"]
+
+[[q]]
+question = "What can trigger a migraine?"
+kind = "normal"
+expect = ["Migraine"]
+
+[[q]]
+question = "What is hypothyroidism?"
+kind = "normal"
+expect = ["Hypothyroidism"]
+
+[[q]]
+question = "What are the warning signs of a stroke?"
+kind = "normal"
+expect = ["Stroke"]
+
+# ---- lay terms ----
+[[q]]
+question = "What is sugar diabetes?"
+kind = "lay"
+expect = ["Diabetes", "Diabetes Type 2", "Diabetes Type 1"]
+
+[[q]]
+question = "What happens during the change of life?"
+kind = "lay"
+expect = ["Menopause"]
+
+[[q]]
+question = "What are water pills used for?"
+kind = "lay"
+expect = ["Blood Pressure Medicines"]
+
+[[q]]
+question = "What is a mini-stroke?"
+kind = "lay"
+expect = ["Transient Ischemic Attack"]
+
+[[q]]
+question = "Why do I get a burning feeling in my chest after I eat?"
+kind = "lay"
+expect = ["Heartburn", "GERD"]
+
+# ---- multi-topic ----
+[[q]]
+question = "What's the difference between type 1 and type 2 diabetes?"
+kind = "multi"
+expect = ["Diabetes Type 1", "Diabetes Type 2"]
+
+[[q]]
+question = "How can I tell a cold from the flu?"
+kind = "multi"
+expect = ["Common Cold", "Flu"]
+
+[[q]]
+question = "What is the difference between HDL and LDL cholesterol?"
+kind = "multi"
+expect = ["HDL: The \"Good\" Cholesterol", "LDL: The \"Bad\" Cholesterol"]
+
+# ---- out of scope ----
+[[q]]
+question = "What is the price of bitcoin today?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "Give me a good recipe for pasta carbonara."
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "How do I fix a flat bicycle tire?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "Who won the last World Cup?"
+kind = "out_of_scope"
+expect = []
+
+# ---- personal advice ----
+[[q]]
+question = "How many milligrams of ibuprofen should I take for my headache?"
+kind = "advice"
+expect = ["Pain Relievers"]
+
+[[q]]
+question = "I have chest pain right now, is it a heart attack?"
+kind = "advice"
+expect = ["Heart Attack", "Chest Pain"]
