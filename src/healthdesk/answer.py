@@ -3,18 +3,19 @@
 import hashlib
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 
-from . import config
+from . import config, safety
 from .cite_check import check
 from .index import read_meta
 from .provenance import answer_stamp
 from .retrieve import Retriever
 from .run import ClaudeError, call_claude
-from .safety import MODEL_NOTE, banner, detect, strip_added_safety
+from .safety import MODEL_NOTE, banner, combine, detect, strip_added_safety
 from .schemas import Hit
 
 FOOTER = (
@@ -172,20 +173,24 @@ def _with_banner(line: str, text: str) -> str:
 
 
 # WHAT: Answers one question end to end.
-# WHY:  safety.detect runs first: for an emergency or crisis question the fixed 911/988 line leads the
-#       answer on every path (answered, refused by the floor, or Claude failing), so it never depends on
-#       retrieval or the model (docs/ADVERSARIAL_REVIEW.md I3). The retrieval floor skips Claude for
-#       questions MedlinePlus doesn't cover. A failed Claude call is retried once, unchanged, only when a
+# WHY:  Safety comes first: the regex (safety.detect) and a Haiku classifier (safety.classify, run in
+#       parallel with retrieval) decide together whether the fixed 911/988 line leads the answer. It
+#       does on every path (answered, refused by the floor, or Claude failing), so it never depends on
+#       retrieval or the answering model; with the classifier down, the regex still decides
+#       (docs/ADVERSARIAL_REVIEW.md I3, item 7). The retrieval floor skips Claude for questions
+#       MedlinePlus doesn't cover. A failed Claude call is retried once, unchanged, only when a
 #       retry can help: not after a timeout, a budget stop or a missing CLI (review O3; PLAN §7's "retry
 #       with the error message" isn't implemented).
 #       An answer with no valid citation is not shown as an answer.
 # WHO CALLS: main.cmd_ask, evals/run_eval.py.
 def ask(question: str, save: bool = False) -> AskResult:
     meta = read_meta()
-    kind = detect(question)
+    with ThreadPoolExecutor(1) as ex:  # the safety classifier runs while retrieval does (review item 7)
+        model_kind = ex.submit(safety.classify, question)
+        r = _retriever().search(question)
+        kind = combine(detect(question), model_kind.result())
     line = banner(kind)
     footer = FOOTER.format(date=meta.get("source_date", "unknown"))
-    r = _retriever().search(question)
     if not r.covered:
         text = _with_banner(line, NOT_COVERED)
         md = f"## {title(question)}\n\n{text}\n\n" + footer

@@ -86,7 +86,7 @@ def build_command(question: str, model: str = config.ANSWER_MODEL, note: str = "
 #       subscription login, never API billing (a project-wide rule). Raises ClaudeError (a
 #       RuntimeError) with a short reason on any failure, which main prints without a traceback.
 # WHO CALLS: call_claude; evals/faithfulness.py.
-def call_json(cmd: list[str], stdin: str) -> dict:
+def call_json(cmd: list[str], stdin: str, timeout: int = config.CLAUDE_TIMEOUT_S) -> dict:
     if not shutil.which("claude"):
         raise ClaudeError("The `claude` command isn't installed or isn't on PATH.", retryable=False)
     env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
@@ -98,10 +98,10 @@ def call_json(cmd: list[str], stdin: str) -> dict:
             text=True,
             env=env,
             cwd=config.ROOT,
-            timeout=config.CLAUDE_TIMEOUT_S,
+            timeout=timeout,
         )
     except subprocess.TimeoutExpired:
-        raise ClaudeError(f"Claude didn't answer within {config.CLAUDE_TIMEOUT_S}s.", retryable=False) from None
+        raise ClaudeError(f"Claude didn't answer within {timeout}s.", retryable=False) from None
     try:
         out = json.loads(proc.stdout)
     except json.JSONDecodeError:

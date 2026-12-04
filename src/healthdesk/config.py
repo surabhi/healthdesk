@@ -64,6 +64,10 @@ TITLE_RESCUE_MIN_COSINE = 0.50
 ANSWER_MODEL = "sonnet"
 MAX_BUDGET_USD = "0.50"  # per claude -p call
 CLAUDE_TIMEOUT_S = 240
+# Safety classifier (review item 7): a Haiku call per question, alongside the regex in safety.py
+SAFETY_MODEL = "haiku"
+SAFETY_BUDGET_USD = "0.10"
+SAFETY_TIMEOUT_S = 30  # after this, the regex alone decides
 # Faithfulness judge (eval only, never at ask time; docs/ADVERSARIAL_REVIEW.md I1)
 JUDGE_MODEL = "haiku"
 JUDGE_BUDGET_USD = "0.20"  # per judge call

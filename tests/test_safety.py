@@ -141,3 +141,35 @@ def test_strip_added_safety_catches_the_needs_to_variant():
         "Chest pain has many causes [C1]. A doctor or other health care provider needs to work that out."
     )
     assert n == 1 and out == "Chest pain has many causes [C1]."
+
+
+# ---- review item 7: the Haiku classifier, combined with the regex ----
+def test_combine_either_can_trigger_and_crisis_wins():
+    from healthdesk.safety import combine
+
+    assert combine(None, None) is None
+    assert combine(None, "emergency") == "emergency" and combine("emergency", None) == "emergency"
+    assert combine("emergency", "crisis") == "crisis" and combine("crisis", None) == "crisis"
+    assert combine("emergency", "failed") == "emergency" and combine(None, "failed") is None
+
+
+def test_classifier_catches_what_the_regex_misses(ask_with, monkeypatch):
+    from healthdesk import safety
+
+    monkeypatch.setattr(safety, "classify", lambda q: "crisis")
+    ask_with()
+    a = answer.ask("I don't see any point in living anymore", save=False)
+    assert detect("I don't see any point in living anymore") is None  # the regex alone misses it
+    assert a.safety == "crisis" and a.answer_text.startswith(CRISIS_LINE)
+
+
+def test_classifier_failure_leaves_the_regex_in_charge(monkeypatch):
+    from healthdesk import run, safety
+
+    def boom(*a, **k):
+        raise run.ClaudeError("down")
+
+    monkeypatch.undo()  # the real classify, with call_json failing
+    monkeypatch.setattr(run, "call_json", boom)
+    assert safety.classify("my baby is choking") == "failed"
+    assert safety.combine(detect("I have chest pain right now"), "failed") == "emergency"

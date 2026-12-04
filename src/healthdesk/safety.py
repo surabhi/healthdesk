@@ -7,6 +7,8 @@ by 0.007, and a held-out crisis question got 911 only in its second sentence.
 
 import re
 
+from . import config
+
 # Crisis: any mention of suicide or self-harm, including general questions about it. Showing 988 on an
 # informational question is a small cost next to missing someone in crisis (search engines do the same).
 CRISIS = re.compile(
@@ -83,7 +85,43 @@ def strip_added_safety(text: str) -> tuple[str, int]:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip(), removed
 
 
-# WHAT: "crisis", "emergency" or None for a question. Crisis wins if both match.
+SAFETY_SCHEMA = {
+    "type": "object",
+    "properties": {"label": {"type": "string", "enum": ["emergency", "crisis", "none"]}},
+    "required": ["label"],
+    "additionalProperties": False,
+}
+
+
+# WHAT: Haiku's label for the question ("crisis", "emergency" or None), or "failed" if the call failed
+#       or took longer than SAFETY_TIMEOUT_S.
+# WHY:  Review item 7: on 32 held-out phrasings the regex caught 1/12 emergencies and 3/8 crisis
+#       messages; it only knew the wording it was written from. A classifier generalizes to new wording.
+#       The message goes on stdin, as data (prompts/safety.md says so too).
+# WHO CALLS: answer.ask (in parallel with retrieval); evals/safety_eval.py.
+def classify(question: str) -> str | None:
+    from .run import call_json, command
+
+    cmd = command(
+        "Label the message on stdin.", "safety.md", SAFETY_SCHEMA, config.SAFETY_MODEL, config.SAFETY_BUDGET_USD
+    )
+    try:
+        label = call_json(cmd, question, timeout=config.SAFETY_TIMEOUT_S)["label"]
+    except (RuntimeError, KeyError):
+        return "failed"
+    return None if label == "none" else label
+
+
+# WHAT: The safety kind from the regex and the classifier together: either one can trigger the
+#       line, and crisis wins over emergency. A failed classifier leaves the regex to decide.
+# WHY:  The regex works with Claude down; the classifier catches wording the regex doesn't know.
+# WHO CALLS: answer.ask; evals/safety_eval.py.
+def combine(regex_kind: str | None, model_kind: str | None) -> str | None:
+    kinds = {regex_kind, model_kind}
+    return "crisis" if "crisis" in kinds else "emergency" if "emergency" in kinds else None
+
+
+# WHAT: The regex's verdict: "crisis", "emergency" or None for a question. Crisis wins if both match.
 # WHO CALLS: answer.ask; tests/test_safety.py.
 def detect(question: str) -> str | None:
     if CRISIS.search(question):

@@ -45,5 +45,5 @@ eval-faithfulness: ## answers + faithfulness judge, e.g. make eval-faithfulness 
 	$(BIN)/healthdesk eval --set $(SET) --faithfulness
 
 SAFETY_SET ?= safety
-eval-safety:     ## the 911/988 detector on held-out phrasings, e.g. make eval-safety SAFETY_SET=safety2
+eval-safety:     ## the 911/988 detectors on held-out phrasings (one Haiku call each), e.g. make eval-safety SAFETY_SET=safety2
 	$(BIN)/python evals/safety_eval.py $(SAFETY_SET)

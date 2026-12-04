@@ -9,6 +9,15 @@ from healthdesk.schemas import Hit, Retrieval
 FIXTURE = Path(__file__).parent / "fixtures" / "mini_topics.xml"
 
 
+@pytest.fixture(autouse=True)
+def no_safety_classifier(monkeypatch):
+    """Tests never call Claude: the Haiku safety classifier abstains, so the regex alone decides.
+    Tests of the classifier itself patch it again."""
+    from healthdesk import safety
+
+    monkeypatch.setattr(safety, "classify", lambda q: None)
+
+
 @pytest.fixture(scope="session")
 def topics():
     return list(iter_topics(FIXTURE))
