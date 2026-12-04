@@ -68,3 +68,7 @@ def test_both_sets_load_with_known_kinds():
     dev, test = load_gold("dev"), load_gold("test")
     assert len(dev) >= 30 and len(test) >= 30
     assert not {q["question"] for q in dev} & {q["question"] for q in test}  # no overlap
+
+
+def test_an_answer_with_a_removed_link_fails():
+    assert not check_answer("normal", True, True, [], "Gout is arthritis [C1].", links_removed=1)

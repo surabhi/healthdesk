@@ -14,6 +14,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 from healthdesk import config
+from healthdesk.cite_check import split_claims  # shared with the uncited count  # noqa: F401
 from healthdesk.run import call_json, command
 
 LABELS = ("supported", "definition", "partial", "unsupported", "meta")
@@ -38,26 +39,6 @@ JUDGE_SCHEMA = {
     "required": ["verdicts"],
     "additionalProperties": False,
 }
-
-
-# WHAT: Splits an answer into claims: one per sentence or list item, each with the ids it cites.
-# WHY:  Deterministic splitting (not an LLM) keeps the claim list the same between judge runs.
-#       Citations written after the period ("... months). [C2]") are moved inside first, so they
-#       stay with their own sentence; headings and fragments under 3 words are skipped.
-# WHO CALLS: judge_answer; tests/test_faithfulness.py.
-def split_claims(answer: str) -> list[dict]:
-    text = re.sub(r"([.!?])\s*((?:\[C\d+\])+)", r" \2\1", answer)
-    claims = []
-    for line in text.splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        line = re.sub(r"^(?:[-*]|\d+\.)\s+", "", line).replace("**", "")
-        for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"(])", line):
-            s = s.strip()
-            if len(s.split()) >= 3:
-                claims.append({"text": s, "cites": list(dict.fromkeys(CITE.findall(s)))})
-    return claims
 
 
 def judge_input(sources: list[str], claims: list[dict]) -> str:

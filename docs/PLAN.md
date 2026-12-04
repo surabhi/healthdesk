@@ -68,7 +68,7 @@ Why build it:
 
 ### Design principles
 - **The LLM never searches.** Retrieval is deterministic Python, so it can be tested and evaluated on its own (§10).
-- **Cite by chunk id, render by URL.** The model cites `[C3]`; code maps ids to topic titles and MedlinePlus URLs. The model never writes a URL, so it can't invent one.
+- **Cite by chunk id, render by URL.** The model cites `[C3]`; code maps ids to topic titles and MedlinePlus URLs. The prompt says never to write a URL, and `cite_check` removes any link the model writes anyway (review I5), so it can't invent one.
 - **Refuse when the sources don't cover it.** Low retrieval scores skip the LLM call entirely, and the prompt requires `"covered": false` when the chunks don't answer the question.
 - **Keep the index small and rebuildable.** `data/` is gitignored; `refresh` always rebuilds it from scratch (about 6 minutes on an older Intel Mac; embedding is most of it).
 
@@ -83,7 +83,7 @@ Why build it:
 | `index.py` | Writes SQLite tables + the FTS5 index; computes embeddings in batches → `data/embeddings.npy` + `data/chunk_ids.npy` |
 | `retrieve.py` | BM25 search, vector search, RRF fusion, per-topic diversity cap, score threshold |
 | `answer.py` | Builds the context block and prompt, runs `claude -p`, parses the JSON, calls the citation checker, renders Markdown |
-| `cite_check.py` | Checks cited ids exist in the context; drops uncited sentences that state facts (v1: flags them); marks the answer `ungrounded` if nothing is cited |
+| `cite_check.py` | Normalizes citation formats, checks cited ids exist in the context, removes links the model wrote, counts uncited factual claims (meta sentences excluded), and owns the claim splitter the faithfulness judge uses; `answer.py` marks the answer ungrounded if nothing valid is cited |
 | `run.py` | The `claude -p` wrapper (written fresh for this project, same approach as recall-watchdog: env cleanup, `--model`, `--permission-mode dontAsk`, no MCP servers, `--setting-sources project`, budget cap, timeout) |
 | `main.py` | CLI: `refresh`, `ask`, `search` (retrieval only, for debugging), `eval` |
 
@@ -306,5 +306,5 @@ Built in phases 0–4, one local git commit per phase.
 - **Held-out results:** answers 36/37 (eGFR still refused by the floor); faithfulness 97% supported (was 92%), 2 unsupported (was 5).
 - **Caveat:** the safety patterns were written after seeing the 3 held-out emergency questions.
 
-**Known limits:** hybrid ties embeddings-only on the dev set, but helps on held-out rare terms (the difference is within the intervals); Claude often cites a group of 2–3 sentences instead of each sentence (~5 uncited sentences per answer); the gold set is small and was used for tuning, so a held-out set would give fairer numbers.
+**Known limits:** hybrid ties embeddings-only on the dev set, but helps on held-out rare terms (the difference is within the intervals); Claude often cites a group of 2–3 sentences instead of each sentence (3.4–3.9 uncited factual claims per answer after review I4's fixes, ~94% of them supported anyway per the judge); each question set is ~30 questions, so the intervals are wide.
 

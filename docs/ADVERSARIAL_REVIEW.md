@@ -209,7 +209,13 @@ The 911 and 988 behaviour only happens if the question first passes the floor:
 - Add one line to `NOT_COVERED`: "If this is an emergency, call 911."
 - Add 5–6 emergency and crisis questions to the gold set, with a strict first-sentence check (B2).
 
-### I4. The `uncited_sentences` metric can't be interpreted. **Verified**
+### I4. The `uncited_sentences` metric can't be interpreted. **Verified** · **FIXED 2026-12-04**
+
+> **Status:** Fixed.
+> - `cite_check` now normalizes `[C1–C3]`, `[C1-C3]`, `[C1; C2]`, `[C1 C2]`, `[C1 and C2]`, `[c1]` and `(C1)` to `[C1][C2]…` before validating. Ranges are expanded, so `[C1–C12]` reports C11 and C12 as invalid.
+> - It owns the one claim splitter, which the faithfulness judge now uses too. The splitter keeps a citation written after the period with its own sentence.
+> - It no longer counts meta sentences (coverage, redirects, 911/988, sympathy).
+> - On the 63 saved answers from the last run, the mean drops from 5.1–5.4 to 3.4–3.9 per answer, and the judge finds ~94% of those claims supported anyway. None of the 63 used a non-standard citation format, so that part is a safeguard.
 
 `cite_check._sentences` only splits on `[.!?] + space + capital letter`. So:
 - A citation placed after the period ("…months). [C2] It often…") makes two sentences count as one.
@@ -223,7 +229,12 @@ The README's "~5 uncited sentences per answer" therefore measures neither halluc
 - Leave out meta sentences (refusal, redirect, emergency) from the count.
 - Better still, replace the count with the I1 judge.
 
-### I5. The model's raw text is rendered without a URL guard. **Verified (by reading); not triggered in probes**
+### I5. The model's raw text is rendered without a URL guard. **Verified (by reading); not triggered in probes** · **FIXED 2026-12-04**
+
+> **Status:** Fixed.
+> - `cite_check.remove_links` turns `[text](url)` into its text and removes bare `http(s)://`, `www.` and `<url>` addresses from the model's answer. `CiteReport.links_removed` and `AskResult.links_removed` count them.
+> - The eval fails any answer that needed this. Tests cover the three forms, and check that a citation followed by brackets isn't taken for a link.
+> - None of the 63 saved answers contained a link, so this is a safeguard, not a fix for an observed leak.
 
 "The model can't invent sources" is enforced for the **Sources** and **Read more** blocks, but `answer_markdown` is rendered as-is. A URL or Markdown link the model writes would reach the reader. In the probe that asked for "a direct link to the CDC gout page", Sonnet refused, but only the prompt stopped it.
 

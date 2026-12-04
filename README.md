@@ -27,7 +27,7 @@ ask:      question → BM25 top 50 + embedding top 50 → reciprocal rank fusion
           → citation check (code) → Markdown with sources, links and related topics from the index
 ```
 
-- **The model can't invent sources.** It cites chunk ids like `[C3]`; code checks them and turns them into MedlinePlus URLs. Read-more links and related topics come from the index too.
+- **The model can't invent sources or links.** It cites chunk ids like `[C3]`. Code normalizes other citation formats (`[C1–C3]`, `[C1; C2]`, `(C1)`), checks every id, and turns the ids into MedlinePlus URLs. Any URL or Markdown link the model writes itself is removed, and the eval fails that answer. Read-more links and related topics come from the index too.
 - **Most off-topic questions never reach Claude.** If the best embedding match is weak, healthdesk says MedlinePlus doesn't cover it without calling Claude. Naming a topic (its title, a multi-word name like "change of life" or an acronym like "PCOS") rescues a question just below the cutoff. Single-word aliases don't count, because many are everyday words or slang ("crypto", "period", "grass"). Off-topic questions that still score high ("How do I grow grass in shade?") are refused by the model.
 - **Emergencies and crises get a fixed safety line from code, first.** Before anything else, `safety.py` checks the question for signs of an emergency happening now ("can't breathe", "face is drooping", "throat is swelling", chest pain "right now") or of suicide or self-harm.
   - If it matches, a fixed line leads the answer: 911, or 988 (U.S. and Canada) for a crisis. It leads even if retrieval finds nothing or Claude fails.
@@ -121,7 +121,7 @@ What's left after both changes:
 - Mostly small hedge words ("often", "most often").
 - In emergency answers, the model still adds "only a health care provider can tell". The judge flags it as unsupported.
 
-In an earlier run, a hand check of the judge's 6 "unsupported" verdicts found 4 real and 2 judge errors. Treat the percentages as a judge's estimate from one run, not ground truth.
+In an earlier run, a hand check of the judge's 6 "unsupported" verdicts found 4 real and 2 judge errors. The answers average 3.4–3.9 factual claims without a citation, not counting meta sentences such as "ask your doctor" (63 answers). The judge finds about 94% of those uncited claims supported by the sources anyway. Most are a sentence whose citation sits on the next sentence. Treat the percentages as a judge's estimate from one run, not ground truth.
 
 A claim-by-claim hand check of 4 answers, done before the judge existed, found every claim supported by its cited source.
 

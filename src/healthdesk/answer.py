@@ -51,6 +51,7 @@ class AskResult:
     answer_text: str = ""
     redactions: int = 0  # email addresses removed from the answer (redact_emails); should always be 0
     sources: list[str] = field(default_factory=list)  # the chunk texts sent as [C1], [C2]... (for the judge)
+    links_removed: int = 0  # URLs/links the model wrote itself, removed by cite_check (should always be 0)
     safety: str | None = None  # "crisis" / "emergency" when safety.detect fired and the banner was shown
 
 
@@ -174,4 +175,5 @@ def ask(question: str, save: bool = True) -> AskResult:
         markdown=md, covered=covered, ok=ok, cited=rep.valid, invalid_ids=rep.invalid,
         uncited_sentences=rep.uncited_sentences, saved_to=_save(question, md) if save else None,
         answer_text=text, redactions=redactions, sources=[h.text for h in r.hits], safety=kind,
+        links_removed=rep.links_removed,
     )
