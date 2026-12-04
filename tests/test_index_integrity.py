@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from healthdesk import config
-from healthdesk.index import build
+from healthdesk.index import build, read_meta
 from healthdesk.parse import iter_topics
 from healthdesk.retrieve import Retriever
 
@@ -65,3 +65,30 @@ def test_missing_embeddings_ask_for_refresh(index):
     path, _ = index
     with pytest.raises(FileNotFoundError, match="refresh"):
         _ = retriever(path).embeddings
+
+
+# ---- O5: a sudden drop in topics or chunks keeps the old index ----
+
+
+def test_sudden_drop_keeps_the_old_index(index):
+    path, meta = index
+    topics = list(iter_topics(FIXTURE))
+    kwargs = dict(data_dir=path, embed=False, min_topics=0, log=lambda *_: None)
+    with pytest.raises(RuntimeError, match=r"down from 13 .*refresh --force"):
+        build(topics[:10], "2026-12-05", **kwargs)
+    assert read_meta(path / "healthdesk.sqlite")["build_id"] == meta["build_id"]  # untouched
+    assert not (path / "build.tmp").exists()
+
+
+def test_force_accepts_the_drop(index):
+    path, _ = index
+    topics = list(iter_topics(FIXTURE))
+    new = build(topics[:10], "2026-12-05", data_dir=path, embed=False, min_topics=0, log=lambda *_: None, force=True)
+    assert new["topics"] == "10"
+
+
+def test_small_change_passes(index):
+    path, _ = index
+    topics = list(iter_topics(FIXTURE))
+    # 13 -> 13 topics with a source-date change: no drop
+    assert build(topics, "2026-12-05", data_dir=path, embed=False, min_topics=0, log=lambda *_: None)["topics"] == "13"

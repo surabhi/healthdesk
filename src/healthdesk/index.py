@@ -61,6 +61,7 @@ def build(
     embed: bool = True,
     min_topics: int = config.MIN_TOPICS,
     log=print,
+    force: bool = False,
 ) -> dict:
     data_dir = data_dir or config.DATA_DIR
     tmp = data_dir / "build.tmp"
@@ -104,6 +105,11 @@ def build(
         db.close()
         shutil.rmtree(tmp)
         raise RuntimeError(f"Only {n_topics} topics in the download (expected {min_topics}+); kept the old index.")
+    drop = None if force else _sudden_drop(data_dir / config.DB_PATH.name, n_topics, len(texts))
+    if drop:
+        db.close()
+        shutil.rmtree(tmp)
+        raise RuntimeError(f"{drop}; kept the old index. If the drop is expected, run `healthdesk refresh --force`.")
     build_id = uuid.uuid4().hex[:12]
     meta = {
         "build_id": build_id,  # also saved inside embeddings.npz, so a mismatched pair is caught (I9)
@@ -131,6 +137,26 @@ def build(
             (data_dir / name).unlink()  # don't keep embeddings that no longer match the chunks
     shutil.rmtree(tmp)
     return meta
+
+
+# WHAT: A message if the new build has more than MAX_DROP fewer topics or chunks than the current index,
+#       else None (also None when there is no readable current index).
+# WHY:  MIN_TOPICS alone let a 10% loss (1,015 -> 910 topics) through silently; a sudden drop is more
+#       likely a parsing or download problem than NLM retiring a tenth of its pages
+#       (docs/ADVERSARIAL_REVIEW.md O5). `refresh --force` accepts it.
+# WHO CALLS: build.
+def _sudden_drop(current_db: Path, n_topics: int, n_chunks: int) -> str | None:
+    if not current_db.exists():
+        return None
+    try:
+        old = read_meta(current_db)
+        old_topics, old_chunks = int(old["topics"]), int(old["chunks"])
+    except (sqlite3.Error, KeyError, ValueError):
+        return None
+    for name, new, before in (("topics", n_topics, old_topics), ("chunks", n_chunks, old_chunks)):
+        if new < before * (1 - config.MAX_DROP):
+            return f"The new download has {new} {name}, down from {before} ({(before - new) / before:.0%} fewer)"
+    return None
 
 
 def read_meta(db_path: Path | None = None) -> dict:

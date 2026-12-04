@@ -25,11 +25,19 @@ def cmd_refresh(args) -> int:
         zip_path, date = fetch_latest()
     skipped: dict = {}
     with open_xml(zip_path) as xml:
-        meta = build(iter_topics(xml, skipped), source_date=date, embed=not args.no_embed)
+        meta = build(iter_topics(xml, skipped), source_date=date, embed=not args.no_embed, force=args.force)
     print(
         f"Index ready: {meta['topics']} topics, {meta['chunks']} chunks from MedlinePlus data of {date} "
-        f"(skipped {skipped.get('no_summary', 0)} without a summary) in {time.time() - t0:.0f}s."
+        f"(skipped {skipped.get('no_summary', 0)} without a summary; dropped "
+        f"{skipped.get('agency_lines_dropped', 0)} source-agency lines) in {time.time() - t0:.0f}s."
     )
+    if skipped.get("class_p_kept"):
+        # parse.py drops short <p class=""> agency lines; a long one may mean NLM changed the markup (O6).
+        print(
+            f'Note: kept {skipped["class_p_kept"]} long <p class=""> blocks as text. Check that they are '
+            "content and not a new kind of boilerplate (see parse.py, AGENCY_LINE_MAX).",
+            file=sys.stderr,
+        )
     return 0
 
 
@@ -71,6 +79,9 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("refresh", help="download the newest MedlinePlus file and rebuild the index")
     r.add_argument("--file", help="use this downloaded mplus_topics_compressed_<date>.zip instead")
     r.add_argument("--no-embed", action="store_true", help="skip embeddings (BM25-only index; for debugging)")
+    r.add_argument(
+        "--force", action="store_true", help=f"accept a drop of more than {config.MAX_DROP:.0%} in topics or chunks"
+    )
     r.set_defaults(func=cmd_refresh)
 
     s = sub.add_parser("search", help="show the ranked chunks for a question (no Claude call)")

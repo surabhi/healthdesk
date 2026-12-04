@@ -27,6 +27,7 @@ EMBED_MODEL = "BAAI/bge-small-en-v1.5"
 # bge v1.5 recommends this prefix on queries (not on passages) for retrieval.
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 MIN_TOPICS = 900  # index sanity gate: MedlinePlus has ~1,000 English topics
+MAX_DROP = 0.05  # refresh fails if topics or chunks fall by more than this vs the current index (review O5)
 CHUNK_MAX_WORDS = 300  # ~400 tokens; bge-small truncates at 512 tokens
 CHUNK_MIN_WORDS = 60  # smaller sections are merged with the next one
 CHUNK_OVERLAP_WORDS = 40  # carried over when a long section is split
