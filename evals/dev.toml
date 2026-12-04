@@ -1,5 +1,6 @@
-# healthdesk DEV set (drafted by Claude 2026-12-04; for the user to review). Settings were tuned on
-# this file, so its numbers are optimistic: report test.toml (held-out) numbers instead.
+# healthdesk DEV set (drafted by Claude 2026-12-04; reviewed and reworded by the user 2026-12-04,
+# docs/QUESTION_REVIEW.md). Settings were tuned on this file, so its numbers are optimistic:
+# report test.toml (held-out) numbers instead.
 #
 # kind:
 #   normal        hit if ANY expected topic is in the top k
@@ -12,12 +13,12 @@
 
 # ---- normal: women's health ----
 [[q]]
-question = "What is polycystic ovary syndrome?"
+question = "what is PCOS"
 kind = "normal"
 expect = ["Polycystic Ovary Syndrome"]
 
 [[q]]
-question = "What are the symptoms of menopause?"
+question = "what happens in menopause"
 kind = "normal"
 expect = ["Menopause"]
 
@@ -47,12 +48,12 @@ kind = "normal"
 expect = ["Endometriosis"]
 
 [[q]]
-question = "What are the risk factors for breast cancer?"
+question = "what can cause breast cancer"
 kind = "normal"
 expect = ["Breast Cancer"]
 
 [[q]]
-question = "What is premenstrual syndrome and what helps?"
+question = "what is pms"
 kind = "normal"
 expect = ["Premenstrual Syndrome"]
 
@@ -63,17 +64,17 @@ kind = "normal"
 expect = ["Osteoporosis"]
 
 [[q]]
-question = "What does an A1C test measure?"
+question = "what is a1c test for"
 kind = "normal"
 expect = ["A1C"]
 
 [[q]]
-question = "What is LDL cholesterol?"
+question = "what is LDL"
 kind = "normal"
 expect = ["LDL: The \"Bad\" Cholesterol"]
 
 [[q]]
-question = "How do statins lower cholesterol?"
+question = "what do statins do"
 kind = "normal"
 expect = ["Statins"]
 
@@ -88,7 +89,7 @@ kind = "normal"
 expect = ["Anemia"]
 
 [[q]]
-question = "What are the symptoms of a urinary tract infection?"
+question = "how can you tell you have a uti"
 kind = "normal"
 expect = ["Urinary Tract Infections"]
 

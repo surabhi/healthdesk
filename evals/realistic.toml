@@ -3,7 +3,7 @@
 #
 # Written 2026-12-04 by Claude, modelled on common kinds of consumer health questions (medicines,
 # symptoms, conditions, test results, everyday prevention), NOT sampled from real search logs, so the
-# mix is a guess. For the user to review.
+# mix is a guess. Reviewed by the user 2026-12-04 (docs/QUESTION_REVIEW.md): all 20 kept as written.
 #
 # expect_coverage was decided BEFORE any run, by searching the index text in SQLite for the key facts:
 #   covered      a topic answers it: the answer must be answered (fully or in part) with valid citations

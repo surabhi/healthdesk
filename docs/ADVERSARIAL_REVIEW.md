@@ -7,7 +7,7 @@ _2026-12-04 · Reviewer: Claude (acting as principal AI engineer) · Reviewed at
 > | Severity | Fixed | Open |
 > |---|---|---|
 > | **B** (blocking) | **4 / 4** | 0 |
-> | **I** (important) | **10 / 10** | 0 (B4's question review is still yours: What's left, item 1) |
+> | **I** (important) | **10 / 10** | 0 |
 > | **O** (polish) | 1 / 14 (O9), 1 partly (O12) | 12 |
 >
 > Fix commits: `132fa14` (review + B1), `9ed0910` (B2), `41640c5` (B3, B4), `9381a66` (I1), `c89dc35` (I3, I2), `b7baff9` (I4, I5), `407bb2a` (I6, I7), `b0f21a5` (I8–I10). Each finding below has a **Status** note saying what changed.
@@ -20,7 +20,7 @@ _2026-12-04 · Reviewer: Claude (acting as principal AI engineer) · Reviewed at
 
 ### Before the repo goes public
 
-1. **Review the three question sets yourself.** Claude drafted `evals/dev.toml`, `evals/test.toml` and `evals/realistic.toml`. Until you check the questions and their expected topics, the eval isn't independent of the system it measures. This is the biggest remaining credibility gap.
+1. ~~**Review the three question sets yourself.**~~ **Done 2026-12-04** (`docs/QUESTION_REVIEW.md`): all 98 reviewed blind; 8 dev questions reworded, every held-out question kept. See B4. Note: the dev rewordings change dev numbers, so item 2's rerun is now required, not optional.
 2. **Rerun every eval once, at the final commit, and refresh the README numbers.** The README's results come from several runs made at different stages of the fixes, with different prompt hashes. For example, the faithfulness numbers predate I6's prompt change. Run `eval --set dev|test --faithfulness` and `eval --set realistic --answers` once, after the last change. The new provenance table (I8) will then show one model, one prompt hash and one index for every number.
 3. **Remove the old author email from git.** The tag `backup/pre-noreply-rewrite` and `refs/original/` still hold the commits made under your personal email. Delete both and run `git gc` before pushing.
 4. **O13: ruff, mypy, CI and a Makefile**, matching recall-watchdog. A reviewer comparing your two repos will notice the gap.
@@ -155,7 +155,7 @@ No CLAUDE.md or auto-memory was loaded, which is good. Nothing leaves your machi
 
 **Fix:** Correct the README sentence. Add a test that fails if the answer text contains an `@`-address. Record the injected context in PLAN §15 as a known limit of the `claude -p` approach.
 
-### B4. The eval can't support the claims the README makes from it. **Verified** · **FIXED 2026-12-04 (except your review of the questions)**
+### B4. The eval can't support the claims the README makes from it. **Verified** · **FIXED 2026-12-04 (questions reviewed by you the same day)**
 
 > **Status:** Fixed.
 > - `gold.toml` is now `dev.toml` (the tuning set), and there's a new held-out `test.toml` (37 questions). Its kinds include 12 lexical-hard questions, not-in-corpus, emergency and crisis.
@@ -167,7 +167,7 @@ No CLAUDE.md or auto-memory was loaded, which is good. Nothing leaves your machi
 > - Hybrid hit@10 31/31; embeddings-only 29/31. BM25 rescues eGFR and the stroke question, but the intervals overlap.
 > - Answers 35/37. The fails are eGFR (refused by the floor) and the crisis question (911 in the 2nd sentence). Both point at I3.
 >
-> **Still open:** you need to review both question files yourself.
+> **Question review: done 2026-12-04** (`docs/QUESTION_REVIEW.md`, done blind, without seeing retriever or model output). You kept all 57 held-out questions (test 37, realistic 20) and their labels as written. You reworded 8 dev questions toward shorter, everyday or acronym wording (D01, D02, D08, D09, D11, D12, D13, D16); no expected topic changed. D16 is now "how can you tell you have a uti", close to held-out R12 "What is a UTI?". You chose to keep it, so tuning on dev now touches a near-copy of one held-out question.
 
 - **Test = train.** Every tuned setting (CANDIDATES, TOP_K, PER_TOPIC_CAP, MIN_COSINE) was chosen on the same 33 questions it is scored on. The README admits this, but still leads with "29/29" and "100%".
 - **Too small to separate methods.** With n = 29, the 95% interval for 29/29 is about 88–100%, and for BM25's 26/29 about 73–98%. "Hybrid beats BM25" is within noise, and hybrid and vector are identical. The ablation table is listed as a resume talking point (PLAN §13), but it shows that **BM25 adds nothing measurable** on this set.
