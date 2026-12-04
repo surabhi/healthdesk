@@ -52,4 +52,5 @@ CLAUDE_TIMEOUT_S = 240
 JUDGE_MODEL = "haiku"
 JUDGE_BUDGET_USD = "0.20"  # per judge call
 JUDGE_WORKERS = 4  # judge calls run in parallel (they don't touch the index)
+ANSWER_WORKERS = 4  # eval answers run in parallel (`eval --jobs`); the Retriever is thread-safe (review O4)
 STALE_DAYS = 30

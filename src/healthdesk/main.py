@@ -61,7 +61,7 @@ def cmd_eval(args) -> int:
     sys.path.insert(0, str(config.EVALS_DIR))
     from run_eval import run  # type: ignore[import-not-found]  # evals/run_eval.py, not part of the package
 
-    return run(answers=args.answers, split=args.set, faithfulness=args.faithfulness)
+    return run(answers=args.answers, split=args.set, faithfulness=args.faithfulness, jobs=args.jobs)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -101,6 +101,12 @@ def main(argv: list[str] | None = None) -> int:
         choices=("dev", "test", "realistic"),
         default="dev",
         help="dev (tuning), test (held out) or realistic (coverage of everyday questions); default dev",
+    )
+    e.add_argument(
+        "--jobs",
+        type=int,
+        default=config.ANSWER_WORKERS,
+        help=f"answers generated in parallel (default {config.ANSWER_WORKERS}; 1 = one at a time)",
     )
     e.set_defaults(func=cmd_eval)
 

@@ -3,6 +3,7 @@
 import json
 import re
 import sqlite3
+import threading
 from functools import cached_property
 from pathlib import Path
 
@@ -82,15 +83,20 @@ def passes_floor(best_cosine: float | None, title_match: bool, bm25_found: bool)
 
 
 class Retriever:
-    """Loads the index lazily; one instance answers many queries (used by ask, search and eval)."""
+    """Loads the index lazily; one instance answers many queries (used by ask, search and eval).
+
+    Thread-safe: the read-only SQLite connection may be used from any thread, and `lock` serialises
+    searches and other DB reads, so the eval can run its Claude calls in parallel while the cheap
+    retrieval steps take turns (docs/ADVERSARIAL_REVIEW.md O4)."""
 
     def __init__(self, db_path: Path | None = None, emb_path: Path | None = None) -> None:
         self.db_path = db_path or config.DB_PATH
         self.emb_path = emb_path or config.EMB_PATH
         if not self.db_path.exists():
             raise FileNotFoundError("No index yet. Run `healthdesk refresh` first.")
-        self.db = sqlite3.connect(self.db_path)
+        self.db = sqlite3.connect(f"{self.db_path.resolve().as_uri()}?mode=ro", uri=True, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
+        self.lock = threading.RLock()
 
     # WHAT: The embedding matrix, after checking it belongs to this index.
     # WHY:  Row i must be chunk rowid i+1. A refresh that crashed between swapping the two files, an
@@ -173,6 +179,10 @@ class Retriever:
     def search(self, question: str, mode: str = "hybrid", k: int = config.TOP_K) -> Retrieval:
         if mode not in MODES:
             raise ValueError(f"mode must be one of {MODES}")
+        with self.lock:
+            return self._search(question, mode, k)
+
+    def _search(self, question: str, mode: str, k: int) -> Retrieval:
         b = self.bm25(question) if mode in ("hybrid", "bm25") else []
         v, cos = self.vector(question) if mode in ("hybrid", "vector") else ([], {})
         scores = rrf([r for r in (b, v) if r])

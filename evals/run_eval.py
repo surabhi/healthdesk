@@ -7,6 +7,7 @@ dev.toml is the tuning set; test.toml is held out (never tune on it; docs/ADVERS
 import math
 import re
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 from healthdesk import config
@@ -180,9 +181,10 @@ def retrieval_eval(gold: list[dict], r: Retriever) -> tuple[list[str], dict]:
 # WHAT: Generates an answer for every question and checks what code can check: covered/refused,
 #       citation validity, the clinician redirect (and no dose) for advice questions, the 911 line
 #       first for emergency questions (check_answer). Every answer is written out
-#       in full for the hand faithfulness check (docs/PLAN.md §10).
+#       in full for the hand faithfulness check (docs/PLAN.md §10). `jobs` answers run in parallel
+#       (review O4); the report keeps the question order.
 # WHO CALLS: run, with --answers.
-def answer_eval(gold: list[dict]) -> tuple[list[str], list[tuple[str, list[str], str]]]:
+def answer_eval(gold: list[dict], jobs: int = 1) -> tuple[list[str], list[tuple[str, list[str], str]]]:
     from healthdesk.answer import ask
 
     rows = [
@@ -198,8 +200,9 @@ def answer_eval(gold: list[dict]) -> tuple[list[str], list[tuple[str, list[str],
     passed = 0
     answered: list[tuple[str, list[str], str]] = []  # for the faithfulness judge
     ANSWER_MODELS.clear()
-    for q in gold:
-        a = ask(q["question"], save=False)
+    with ThreadPoolExecutor(max(1, jobs)) as ex:  # results keep the question order
+        results = list(ex.map(lambda q: ask(q["question"], save=False), gold))
+    for q, a in zip(gold, results, strict=True):
         ANSWER_MODELS.update(a.models)
         if a.covered and a.ok and a.answer_text:
             answered.append((q["question"], a.sources, a.answer_text))
@@ -230,7 +233,7 @@ def answer_eval(gold: list[dict]) -> tuple[list[str], list[tuple[str, list[str],
     return rows + full, answered
 
 
-def run(answers: bool = False, split: str = "dev", faithfulness: bool = False) -> int:
+def run(answers: bool = False, split: str = "dev", faithfulness: bool = False, jobs: int = 1) -> int:
     gold = load_gold(split)
     r = Retriever()
     check_titles(gold, r, split)
@@ -252,7 +255,7 @@ def run(answers: bool = False, split: str = "dev", faithfulness: bool = False) -
     out = head + ["{PROVENANCE}"] + lines
     judge_models: set[str] = set()
     if answers or faithfulness:
-        ans_lines, answered = answer_eval(gold)
+        ans_lines, answered = answer_eval(gold, jobs)
         if faithfulness:
             from faithfulness import report  # evals/faithfulness.py
 

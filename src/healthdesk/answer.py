@@ -97,10 +97,11 @@ def sources_block(hits: list[Hit]) -> str:
 
 
 def _topic_rows(topic_ids: list[str]) -> dict[str, dict]:
-    db = _retriever().db
+    r = _retriever()
     marks = ",".join("?" * len(topic_ids))
-    rows = db.execute(f"SELECT id, title, url, related, links FROM topics WHERE id IN ({marks})", topic_ids)
-    return {r["id"]: dict(r) for r in rows}
+    with r.lock:
+        rows = r.db.execute(f"SELECT id, title, url, related, links FROM topics WHERE id IN ({marks})", topic_ids)
+        return {row["id"]: dict(row) for row in rows}
 
 
 # WHAT: The Markdown answer: title, answer text, sources grouped by topic, up to 3 "Start Here" links

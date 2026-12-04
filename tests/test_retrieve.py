@@ -63,3 +63,21 @@ def test_floor():
     assert passes_floor(mid, True, True) and not passes_floor(mid, False, True)
     assert not passes_floor(lo, True, True)  # a name match no longer overrides a low cosine
     assert passes_floor(None, False, True) and not passes_floor(None, True, False)
+
+
+def test_retriever_works_from_many_threads(retriever):
+    # Review O4: the connection used to work only in the thread that made it (ProgrammingError).
+    from concurrent.futures import ThreadPoolExecutor
+
+    questions = ["what is PCOS?", "A1C test", "menopause symptoms", "stroke signs"] * 5
+    with ThreadPoolExecutor(8) as ex:
+        results = list(ex.map(lambda q: retriever.search(q, mode="bm25"), questions))
+    assert [r.query for r in results] == questions
+    assert results[0].hits[0].title == "Polycystic Ovary Syndrome"
+
+
+def test_retriever_opens_the_index_read_only(retriever):
+    import sqlite3
+
+    with pytest.raises(sqlite3.OperationalError, match="readonly"):
+        retriever.db.execute("DELETE FROM topics")
