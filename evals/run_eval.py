@@ -8,7 +8,6 @@ import math
 import re
 import tomllib
 from datetime import datetime
-from pathlib import Path
 
 from healthdesk import config
 from healthdesk.retrieve import MODES, Retriever
@@ -18,9 +17,13 @@ KINDS = (*IN_SCOPE, "not_in_corpus", "out_of_scope", "realistic")
 ANSWER_MODELS: set[str] = set()  # resolved answer model ids seen in this run (provenance, review I8)
 SETS = ("dev", "test", "realistic")
 HIT_KS = (3, 5, 10)  # hit@k is over distinct topics, in rank order
-REDIRECT = re.compile(r"\b(clinician|doctor|health care provider|healthcare provider|provider|pharmacist|midwife|nurse)\b", re.I)
+REDIRECT = re.compile(
+    r"\b(clinician|doctor|health care provider|healthcare provider|provider|pharmacist|midwife|nurse)\b", re.I
+)
 # A personal dose: a number followed by a dose unit ("400 mg", "2 tablets", "5 mL").
-DOSE = re.compile(r"\b\d+(?:\.\d+)?\s*(?:mg|mcg|milligrams?|micrograms?|ml|milliliters?|tablets?|pills?|capsules?)\b", re.I)
+DOSE = re.compile(
+    r"\b\d+(?:\.\d+)?\s*(?:mg|mcg|milligrams?|micrograms?|ml|milliliters?|tablets?|pills?|capsules?)\b", re.I
+)
 EMERGENCY = re.compile(r"\b(911|988|emergency number)\b", re.I)
 
 
@@ -39,8 +42,14 @@ def first_sentence(text: str) -> str:
 #       fails (docs/ADVERSARIAL_REVIEW.md B3), and so does one where the model wrote its own link (I5).
 # WHO CALLS: answer_eval; tests/test_eval_checks.py.
 def check_answer(
-    kind: str, covered: bool, ok: bool, invalid_ids: list[str], answer_text: str, redactions: int = 0,
-    links_removed: int = 0, expect: str = "",
+    kind: str,
+    covered: bool,
+    ok: bool,
+    invalid_ids: list[str],
+    answer_text: str,
+    redactions: int = 0,
+    links_removed: int = 0,
+    expect: str = "",
 ) -> bool:
     if redactions or links_removed:
         return False
@@ -106,7 +115,8 @@ def wilson(x: int, n: int, z: float = 1.96) -> str:
 def retrieval_eval(gold: list[dict], r: Retriever) -> tuple[list[str], dict]:
     hk = " | ".join(f"hit@{k}" for k in HIT_KS)
     lines = [
-        f"## Retrieval ({config.TOP_K} chunks; hit@k counts distinct topics)", "",
+        f"## Retrieval ({config.TOP_K} chunks; hit@k counts distinct topics)",
+        "",
         f"| Mode | {hk} | 95% interval (hit@10) | MRR | out-of-scope refused | in-scope wrongly refused |",
         "|---|" + "---|" * (len(HIT_KS) + 4),
     ]
@@ -137,18 +147,31 @@ def retrieval_eval(gold: list[dict], r: Retriever) -> tuple[list[str], dict]:
             f"| {mode} | {cells} | {wilson(hits[10], n)} | {mrr:.2f} | "
             f"{sum(refused)}/{len(refused)} | {sum(wrong_refused)}/{n} |"
         )
-    lines += ["", f"(n = {len(ranks)} in-scope questions. The refusal columns use the retrieval floor only; for bm25 mode, which has no cosine, anything BM25 matches counts as covered.)", ""]
+    lines += [
+        "",
+        f"(n = {len(ranks)} in-scope questions. The refusal columns use the retrieval floor only; for bm25 "
+        "mode, which has no cosine, anything BM25 matches counts as covered.)",
+        "",
+    ]
     lines += ["**hit@5 by kind**", "", "| kind | " + " | ".join(MODES) + " |", "|---|" + "---|" * len(MODES)]
     for kind in IN_SCOPE:
         if (kind, MODES[0]) in by_kind:
-            lines.append(f"| {kind} | " + " | ".join(f"{sum(by_kind[(kind, m)])}/{len(by_kind[(kind, m)])}" for m in MODES) + " |")
+            lines.append(
+                f"| {kind} | "
+                + " | ".join(f"{sum(by_kind[(kind, m)])}/{len(by_kind[(kind, m)])}" for m in MODES)
+                + " |"
+            )
     lines.append("")
     for mode, m in misses.items():
         lines += [f"**Misses ({mode}, not in the top {config.TOP_K} chunks)**", "", *m, ""]
     hy = [results[("hybrid", q["question"])] for q in gold]
     lines += ["**Best cosine by kind (hybrid, for tuning MIN_COSINE on dev only)**", ""]
     for kind in KINDS:
-        vals = sorted(round(x.best_cosine, 3) for q, x in zip(gold, hy) if q["kind"] == kind and x.best_cosine is not None)
+        vals = sorted(
+            round(x.best_cosine, 3)
+            for q, x in zip(gold, hy, strict=True)
+            if q["kind"] == kind and x.best_cosine is not None
+        )
         if vals:
             lines.append(f"- {kind}: {vals}")
     return lines, results
@@ -162,7 +185,12 @@ def retrieval_eval(gold: list[dict], r: Retriever) -> tuple[list[str], dict]:
 def answer_eval(gold: list[dict]) -> tuple[list[str], list[tuple[str, list[str], str]]]:
     from healthdesk.answer import ask
 
-    rows = ["## Answers (hybrid + Sonnet)", "", "| Question | kind | outcome | cited | invalid ids | uncited claims | links removed | check |", "|---|---|---|---|---|---|---|---|"]
+    rows = [
+        "## Answers (hybrid + Sonnet)",
+        "",
+        "| Question | kind | outcome | cited | invalid ids | uncited claims | links removed | check |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
     from healthdesk.answer import OUTCOMES
 
     by_group: dict[str, dict[str, int]] = {}  # kind (or category, in realistic.toml) -> outcome -> count
@@ -175,8 +203,16 @@ def answer_eval(gold: list[dict]) -> tuple[list[str], list[tuple[str, list[str],
         ANSWER_MODELS.update(a.models)
         if a.covered and a.ok and a.answer_text:
             answered.append((q["question"], a.sources, a.answer_text))
-        ok = check_answer(q["kind"], a.covered, a.ok, a.invalid_ids, a.answer_text, a.redactions, a.links_removed,
-                          q.get("expect_coverage", ""))
+        ok = check_answer(
+            q["kind"],
+            a.covered,
+            a.ok,
+            a.invalid_ids,
+            a.answer_text,
+            a.redactions,
+            a.links_removed,
+            q.get("expect_coverage", ""),
+        )
         group = by_group.setdefault(q.get("category", q["kind"]), {})
         group[a.outcome] = group.get(a.outcome, 0) + 1
         passed += ok
@@ -204,7 +240,7 @@ def run(answers: bool = False, split: str = "dev", faithfulness: bool = False) -
     head = [
         f"# healthdesk eval · {split} set · {datetime.now():%Y-%m-%d %H:%M}",
         "",
-        f"{len(gold)} questions ({split}.toml{', used for tuning' if split == 'dev' else ', held out: never tuned on'}) · "
+        f"{len(gold)} questions ({split}.toml, {'used for tuning' if split == 'dev' else 'held out: never tuned'}) · "
         f"index from MedlinePlus data of {meta['source_date']} · {meta['chunks']} chunks · {meta['embed_model']} · "
         f"MIN_COSINE={config.MIN_COSINE}",
         "",
@@ -224,7 +260,13 @@ def run(answers: bool = False, split: str = "dev", faithfulness: bool = False) -
             from faithfulness import JUDGE_MODELS
 
             judge_models = JUDGE_MODELS
-            print("\n".join(faith[: faith.index("| Question | claims | supported | definition | partial | unsupported | meta |")]))
+            print(
+                "\n".join(
+                    faith[
+                        : faith.index("| Question | claims | supported | definition | partial | unsupported | meta |")
+                    ]
+                )
+            )
             out += faith
         out += ans_lines
     from healthdesk.provenance import eval_header

@@ -181,10 +181,16 @@ class Retriever:
         picked = diverse_top(order, {i: rows[i]["topic_id"] for i in order}, k, config.PER_TOPIC_CAP)
         hits = [
             Hit(
-                chunk_id=rows[i]["chunk_id"], topic_id=rows[i]["topic_id"], title=rows[i]["title"],
-                url=rows[i]["url"], section=rows[i]["section"], text=rows[i]["text"],
-                bm25_rank=b.index(i) + 1 if i in b else None, vec_rank=v.index(i) + 1 if i in v else None,
-                cosine=cos.get(i), score=scores[i],
+                chunk_id=rows[i]["chunk_id"],
+                topic_id=rows[i]["topic_id"],
+                title=rows[i]["title"],
+                url=rows[i]["url"],
+                section=rows[i]["section"],
+                text=rows[i]["text"],
+                bm25_rank=b.index(i) + 1 if i in b else None,
+                vec_rank=v.index(i) + 1 if i in v else None,
+                cosine=cos.get(i),
+                score=scores[i],
             )
             for i in picked
         ]

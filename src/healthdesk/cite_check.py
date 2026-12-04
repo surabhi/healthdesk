@@ -6,9 +6,7 @@ from dataclasses import dataclass, field
 CITE = re.compile(r"\[(C\d+)\]")
 # Any citation-like group: [C1], [C1, C2], [C1; C2], [C1 C2], [C1-C3], [C1–C3], [c1], (C1), (C1, C2).
 # Normalised to [C1][C2]... before checking (docs/ADVERSARIAL_REVIEW.md I4).
-CITE_ANY = re.compile(
-    r"[\[(]\s*(c\d+(?:\s*(?:[,;]|\s|[-–—]|and)\s*c?\d+)*)\s*[\])]", re.I
-)
+CITE_ANY = re.compile(r"[\[(]\s*(c\d+(?:\s*(?:[,;]|\s|[-–—]|and)\s*c?\d+)*)\s*[\])]", re.I)
 # Links the model wrote itself: [text](url), <url>, bare http(s):// or www. addresses. Every real link
 # in an answer comes from the index, so any link in the model's text is removed (review I5).
 MD_LINK = re.compile(r"\[([^\]\[]+)\]\(\s*[^)\s]+\s*\)")
@@ -17,7 +15,8 @@ BARE_URL = re.compile(r"<?\b(?:https?://|www\.)[^\s<>()\]]+>?", re.I)
 # emergency line. Not counted as uncited facts.
 META = re.compile(
     r"\b(sources?|medlineplus)\b.*\b(don'?t|do not|doesn'?t|does not|didn'?t|did not|can'?t|cannot)\b|"
-    r"\b(ask|talk (to|with)|check with|see|contact|call)\b.*\b(doctor|pharmacist|provider|clinician|midwife|nurse|professional)s?\b|"
+    r"\b(ask|talk (to|with)|check with|see|contact|call)\b.*"
+    r"\b(doctor|pharmacist|provider|clinician|midwife|nurse|professional)s?\b|"
     r"\b(911|988|emergency number|crisis line)\b|^(i'?m (so |really )?sorry|you deserve)",
     re.I,
 )

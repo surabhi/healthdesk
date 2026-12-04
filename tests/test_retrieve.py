@@ -1,11 +1,11 @@
 import pytest
 
-from healthdesk.index import build, read_meta
 from healthdesk import config
+from healthdesk.index import build, read_meta
+from healthdesk.parse import iter_topics
 from healthdesk.retrieve import Retriever, diverse_top, fts_query, passes_floor, rrf, strong_alias
 
 from .conftest import FIXTURE
-from healthdesk.parse import iter_topics
 
 
 @pytest.fixture(scope="module")

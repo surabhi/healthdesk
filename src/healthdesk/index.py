@@ -2,11 +2,11 @@
 
 import json
 import shutil
-import uuid
 import sqlite3
+import uuid
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
-from typing import Iterable
 
 import numpy as np
 
@@ -75,9 +75,17 @@ def build(
         db.execute(
             "INSERT INTO topics VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (
-                t.id, t.title, t.url, t.date_created.isoformat() if t.date_created else None, t.meta_desc,
-                json.dumps(t.also_called), json.dumps(t.see_refs), json.dumps(t.mesh), json.dumps(t.groups),
-                json.dumps(t.related), json.dumps([l.model_dump() for l in t.links]),
+                t.id,
+                t.title,
+                t.url,
+                t.date_created.isoformat() if t.date_created else None,
+                t.meta_desc,
+                json.dumps(t.also_called),
+                json.dumps(t.see_refs),
+                json.dumps(t.mesh),
+                json.dumps(t.groups),
+                json.dumps(t.related),
+                json.dumps([link.model_dump() for link in t.links]),
             ),
         )
         aliases = " ; ".join(dict.fromkeys(t.also_called + t.see_refs))

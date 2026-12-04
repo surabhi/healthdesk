@@ -56,7 +56,8 @@ def eval_header(meta: dict, answer_models: set[str], judge_models: set[str]) -> 
         f"| Answer model | {', '.join(sorted(answer_models)) or 'no answers run'} (alias `{config.ANSWER_MODEL}`) |",
         f"| Judge model | {', '.join(sorted(judge_models)) or 'no judge run'} (alias `{config.JUDGE_MODEL}`) |",
         f"| Prompts | answerer.md@{prompt_hash('answerer.md')}, judge.md@{prompt_hash('judge.md')} |",
-        f"| Index | MedlinePlus data {meta.get('source_date')}, built {meta.get('built_at')}, {meta.get('chunks')} chunks |",
+        f"| Index | MedlinePlus data {meta.get('source_date')}, built {meta.get('built_at')}, "
+        f"{meta.get('chunks')} chunks |",
         f"| Embeddings | {meta.get('embed_model')} via fastembed {meta.get('fastembed_version', '?')} "
         f"(installed now: {package_version('fastembed')}) |",
         f"| claude CLI | {claude_cli_version()} |",

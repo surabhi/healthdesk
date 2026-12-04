@@ -34,17 +34,27 @@ ANSWER_SCHEMA = {
 def command(prompt: str, system_name: str, schema: dict, model: str, budget: str) -> list[str]:
     system = (config.PROMPTS_DIR / system_name).read_text()
     return [
-        "claude", "-p", prompt,
-        "--model", model,
-        "--system-prompt", system,
-        "--tools", "",
+        "claude",
+        "-p",
+        prompt,
+        "--model",
+        model,
+        "--system-prompt",
+        system,
+        "--tools",
+        "",
         "--strict-mcp-config",
-        "--setting-sources", "project",
-        "--permission-mode", "dontAsk",
+        "--setting-sources",
+        "project",
+        "--permission-mode",
+        "dontAsk",
         "--no-session-persistence",
-        "--output-format", "json",
-        "--json-schema", json.dumps(schema),
-        "--max-budget-usd", budget,
+        "--output-format",
+        "json",
+        "--json-schema",
+        json.dumps(schema),
+        "--max-budget-usd",
+        budget,
     ]
 
 
@@ -67,8 +77,13 @@ def call_json(cmd: list[str], stdin: str) -> dict:
     env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
     try:
         proc = subprocess.run(
-            cmd, input=stdin, capture_output=True, text=True,
-            env=env, cwd=config.ROOT, timeout=config.CLAUDE_TIMEOUT_S,
+            cmd,
+            input=stdin,
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=config.ROOT,
+            timeout=config.CLAUDE_TIMEOUT_S,
         )
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"Claude didn't answer within {config.CLAUDE_TIMEOUT_S}s.") from None
@@ -78,7 +93,9 @@ def call_json(cmd: list[str], stdin: str) -> dict:
         msg = (proc.stderr or proc.stdout).strip()[:300]
         raise RuntimeError(f"claude -p failed (exit {proc.returncode}): {msg}") from None
     if out.get("is_error") or out.get("subtype") != "success" or "structured_output" not in out:
-        raise RuntimeError(f"claude -p didn't return an answer: {out.get('subtype')} {str(out.get('result', ''))[:200]}")
+        raise RuntimeError(
+            f"claude -p didn't return an answer: {out.get('subtype')} {str(out.get('result', ''))[:200]}"
+        )
     # The model ids that actually answered: "--model sonnet" is a floating alias, so results record
     # the resolved id (e.g. claude-sonnet-5-5) to stay reproducible (docs/ADVERSARIAL_REVIEW.md I8).
     return {**out["structured_output"], "_models": sorted((out.get("modelUsage") or {}).keys())}

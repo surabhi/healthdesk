@@ -40,7 +40,14 @@ def test_coverage_without_valid_citation_is_ungrounded(ask_with):
 
 
 def test_every_outcome_is_known(ask_with):
-    assert set(answer.OUTCOMES) == {"answered", "partial", "refused_floor", "refused_model", "ungrounded", "claude_failed"}
+    assert set(answer.OUTCOMES) == {
+        "answered",
+        "partial",
+        "refused_floor",
+        "refused_model",
+        "ungrounded",
+        "claude_failed",
+    }
 
 
 def test_nothing_is_saved_by_default(ask_with, tmp_path, monkeypatch):
@@ -65,8 +72,14 @@ def test_saved_file_name_does_not_contain_the_question(ask_with, tmp_path, monke
 
 def test_answer_records_the_resolved_model(ask_with):
     # Review I8: the alias "sonnet" is resolved by the CLI; the answer keeps the real id.
-    ask_with(claude=lambda q, s, note="": {"coverage": "full", "answer_markdown": "A fact [C1].",
-                                           "cited": ["C1"], "_models": ["claude-sonnet-5-5"]})
+    ask_with(
+        claude=lambda q, s, note="": {
+            "coverage": "full",
+            "answer_markdown": "A fact [C1].",
+            "cited": ["C1"],
+            "_models": ["claude-sonnet-5-5"],
+        }
+    )
     a = answer.ask("What is a stroke?")
     assert a.models == ["claude-sonnet-5-5"]
     assert "<!-- healthdesk: answer model claude-sonnet-5-5 · prompt answerer.md@" in a.markdown

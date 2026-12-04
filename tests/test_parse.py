@@ -17,7 +17,7 @@ def test_fields(by_title):
     assert "PCOS" in t.also_called
     assert "Women" in t.groups
     assert "Ovarian Cysts" in t.related
-    assert t.links and all(l.url.startswith("http") for l in t.links)
+    assert t.links and all(link.url.startswith("http") for link in t.links)
     assert "## What is polycystic ovary syndrome (PCOS)?" in t.summary_text
 
 

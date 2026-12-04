@@ -11,17 +11,20 @@ def test_valid_invalid_and_normalised():
     assert rep.uncited_sentences == 0
 
 
-@pytest.mark.parametrize("raw, want", [
-    ("[C1, C2]", "[C1][C2]"),
-    ("[C1; C2]", "[C1][C2]"),
-    ("[C1 C2]", "[C1][C2]"),
-    ("[c1]", "[C1]"),
-    ("(C3)", "[C3]"),
-    ("[C1-C3]", "[C1][C2][C3]"),
-    ("[C1–C3]", "[C1][C2][C3]"),
-    ("[C2 - 4]", "[C2][C3][C4]"),
-    ("[C1 and C4]", "[C1][C4]"),
-])
+@pytest.mark.parametrize(
+    "raw, want",
+    [
+        ("[C1, C2]", "[C1][C2]"),
+        ("[C1; C2]", "[C1][C2]"),
+        ("[C1 C2]", "[C1][C2]"),
+        ("[c1]", "[C1]"),
+        ("(C3)", "[C3]"),
+        ("[C1-C3]", "[C1][C2][C3]"),
+        ("[C1–C3]", "[C1][C2][C3]"),
+        ("[C2 - 4]", "[C2][C3][C4]"),
+        ("[C1 and C4]", "[C1][C4]"),
+    ],
+)
 def test_other_citation_formats_are_normalised(raw, want):
     # Before review I4 these passed through as plain text: not validated, not linked, not counted.
     assert normalise_citations(f"A fact {raw}.") == f"A fact {want}."

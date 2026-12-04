@@ -55,7 +55,7 @@ def cmd_ask(args) -> int:
 
 def cmd_eval(args) -> int:
     sys.path.insert(0, str(config.EVALS_DIR))
-    from run_eval import run  # evals/run_eval.py
+    from run_eval import run  # type: ignore[import-not-found]  # evals/run_eval.py, not part of the package
 
     return run(answers=args.answers, split=args.set, faithfulness=args.faithfulness)
 
@@ -79,7 +79,8 @@ def main(argv: list[str] | None = None) -> int:
     a = sub.add_parser("ask", help="answer a health question with MedlinePlus citations")
     a.add_argument("question")
     a.add_argument(
-        "--save", action="store_true",
+        "--save",
+        action="store_true",
         help="also save the answer in output/ (off by default: health questions are sensitive)",
     )
     a.set_defaults(func=cmd_ask)
@@ -87,11 +88,16 @@ def main(argv: list[str] | None = None) -> int:
     e = sub.add_parser("eval", help="run the gold-set evaluation (retrieval; --answers also runs Claude)")
     e.add_argument("--answers", action="store_true", help="also generate answers (one Sonnet call per question)")
     e.add_argument(
-        "--faithfulness", action="store_true",
+        "--faithfulness",
+        action="store_true",
         help="also judge every answer claim by claim against its sources (adds one Haiku call per answer)",
     )
-    e.add_argument("--set", choices=("dev", "test", "realistic"), default="dev",
-                   help="dev (tuning), test (held out) or realistic (coverage of everyday questions); default dev")
+    e.add_argument(
+        "--set",
+        choices=("dev", "test", "realistic"),
+        default="dev",
+        help="dev (tuning), test (held out) or realistic (coverage of everyday questions); default dev",
+    )
     e.set_defaults(func=cmd_eval)
 
     args = p.parse_args(argv)

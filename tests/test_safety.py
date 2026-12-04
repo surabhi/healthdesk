@@ -53,8 +53,12 @@ def test_neither(q):
 
 def test_banner_leads_an_answered_emergency(ask_with):
     notes = []
-    ask_with(claude=lambda q, s, note="": notes.append(note) or {
-        "coverage": "full", "answer_markdown": "A stroke is a medical emergency [C1].", "cited": ["C1"]})
+    ask_with(
+        claude=lambda q, s, note="": (
+            notes.append(note)
+            or {"coverage": "full", "answer_markdown": "A stroke is a medical emergency [C1].", "cited": ["C1"]}
+        )
+    )
     a = answer.ask("My mom's face is drooping and her speech is slurred", save=False)
     assert a.safety == "emergency" and a.answer_text.startswith(EMERGENCY_LINE)
     assert "don't repeat it" in notes[0]  # the model is told the banner is already there
@@ -69,6 +73,7 @@ def test_banner_survives_the_retrieval_floor(ask_with):
 def test_banner_survives_claude_failing(ask_with):
     def boom(q, s, note=""):
         raise RuntimeError("claude -p failed (exit 1): network")
+
     ask_with(claude=boom)
     a = answer.ask("My throat is swelling after a bee sting and I can't breathe", save=False)
     assert a.answer_text.startswith(EMERGENCY_LINE) and not a.ok
@@ -77,6 +82,7 @@ def test_banner_survives_claude_failing(ask_with):
 def test_no_banner_and_failure_raises_for_normal_questions(ask_with):
     def boom(q, s, note=""):
         raise RuntimeError("claude -p failed (exit 1): network")
+
     ask_with(claude=boom)
     with pytest.raises(RuntimeError):
         answer.ask("What is a stroke?", save=False)

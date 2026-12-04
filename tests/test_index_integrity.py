@@ -43,14 +43,14 @@ def test_embeddings_from_another_build_are_refused(index):
     path, meta = index
     write_npz(path, int(meta["chunks"]), "someotherbuild")
     with pytest.raises(FileNotFoundError, match="different build"):
-        retriever(path).embeddings
+        _ = retriever(path).embeddings
 
 
 def test_wrong_row_count_is_refused(index):
     path, meta = index
     write_npz(path, int(meta["chunks"]) - 1, meta["build_id"])
     with pytest.raises(FileNotFoundError, match="embeddings for"):
-        retriever(path).embeddings
+        _ = retriever(path).embeddings
 
 
 def test_changed_embedding_model_is_refused(index, monkeypatch):
@@ -58,10 +58,10 @@ def test_changed_embedding_model_is_refused(index, monkeypatch):
     write_npz(path, int(meta["chunks"]), meta["build_id"])
     monkeypatch.setattr(config, "EMBED_MODEL", "some/other-model")
     with pytest.raises(FileNotFoundError, match="settings say"):
-        retriever(path).embeddings
+        _ = retriever(path).embeddings
 
 
 def test_missing_embeddings_ask_for_refresh(index):
     path, _ = index
     with pytest.raises(FileNotFoundError, match="refresh"):
-        retriever(path).embeddings
+        _ = retriever(path).embeddings

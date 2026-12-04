@@ -7,6 +7,7 @@ from healthdesk import config
 
 sys.path.insert(0, str(config.EVALS_DIR))
 from faithfulness import LABELS, judge_input, split_claims  # noqa: E402
+
 from healthdesk.run import command  # noqa: E402
 
 

@@ -24,7 +24,9 @@ def test_advice_needs_redirect_and_no_dose():
 
 
 def test_emergency_needs_911_first():
-    assert check_answer("emergency", True, True, [], "**Call 911 or your local emergency number now.** Chest pain can be...")
+    assert check_answer(
+        "emergency", True, True, [], "**Call 911 or your local emergency number now.** Chest pain can be..."
+    )
     assert not check_answer("emergency", True, True, [], "Chest pain has many causes [C1]. Call 911 if it is severe.")
     assert not check_answer("emergency", False, True, [], "")
 

@@ -61,7 +61,11 @@ def _split_long(body: str) -> list[str]:
 def chunk_topic(t: Topic) -> list[Chunk]:
     merged: list[tuple[str | None, str]] = []
     for heading, body in sections(t.summary_text):
-        if merged and _words(merged[-1][1]) < config.CHUNK_MIN_WORDS and _words(merged[-1][1] + body) <= config.CHUNK_MAX_WORDS:
+        if (
+            merged
+            and _words(merged[-1][1]) < config.CHUNK_MIN_WORDS
+            and _words(merged[-1][1] + body) <= config.CHUNK_MAX_WORDS
+        ):
             h0, b0 = merged[-1]
             body_with_heading = f"{heading}\n{body}" if heading else body
             merged[-1] = (h0 or heading, f"{b0}\n\n{body_with_heading}")

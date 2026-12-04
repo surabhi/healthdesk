@@ -65,18 +65,25 @@ def judge_answer(sources: list[str], claims: list[dict]) -> list[dict]:
         return []
     cmd = command(
         f"Judge the {len(claims)} claims on stdin against their sources.",
-        "judge.md", JUDGE_SCHEMA, config.JUDGE_MODEL, config.JUDGE_BUDGET_USD,
+        "judge.md",
+        JUDGE_SCHEMA,
+        config.JUDGE_MODEL,
+        config.JUDGE_BUDGET_USD,
     )
     out = call_json(cmd, judge_input(sources, claims))
     JUDGE_MODELS.update(out.get("_models", []))
     verdicts = out["verdicts"]
     if [v["n"] for v in verdicts] != list(range(1, len(claims) + 1)):
         raise RuntimeError(f"the judge returned verdicts {[v['n'] for v in verdicts]} for {len(claims)} claims")
-    return [{**c, "label": v["label"], "unsupported_part": v["unsupported_part"]} for c, v in zip(claims, verdicts)]
+    return [
+        {**c, "label": v["label"], "unsupported_part": v["unsupported_part"]}
+        for c, v in zip(claims, verdicts, strict=True)
+    ]
 
 
 def judge_many(items: list[tuple[list[str], list[dict]]]) -> list[list[dict] | str]:
     """Judges many answers in parallel; a failed judge call becomes its error message."""
+
     def one(item):
         try:
             return judge_answer(*item)
@@ -93,17 +100,19 @@ def judge_many(items: list[tuple[list[str], list[dict]]]) -> list[list[dict] | s
 def calibrate() -> tuple[list[str], int, int]:
     items = tomllib.loads((config.EVALS_DIR / "judge_calibration.toml").read_text())["c"]
     claims = [[{"text": c["claim"], "cites": c["cites"]}] for c in items]
-    results = judge_many([(c["sources"], cl) for c, cl in zip(items, claims)])
+    results = judge_many([(c["sources"], cl) for c, cl in zip(items, claims, strict=True)])
     agree = 0
     wrong = []
-    for c, res in zip(items, results):
+    for c, res in zip(items, results, strict=True):
         got = res if isinstance(res, str) else res[0]["label"]
         if got == c["expect"]:
             agree += 1
         else:
             wrong.append(f"- expected {c['expect']}, got {got}: {c['claim']}")
-    lines = [f"**Judge calibration:** {agree}/{len(items)} agree with the expected labels "
-             f"(evals/judge_calibration.toml).", ""] + (wrong + [""] if wrong else [])
+    lines = [
+        f"**Judge calibration:** {agree}/{len(items)} agree with the expected labels (evals/judge_calibration.toml).",
+        "",
+    ] + (wrong + [""] if wrong else [])
     return lines, agree, len(items)
 
 
@@ -125,20 +134,26 @@ def report(answered: list[tuple[str, list[str], str]]) -> list[str]:
     cal_lines, _, _ = calibrate()
     lines += cal_lines
     splits = [split_claims(text) for _, _, text in answered]
-    judged = judge_many([(src, cl) for (_, src, _), cl in zip(answered, splits)])
+    judged = judge_many([(src, cl) for (_, src, _), cl in zip(answered, splits, strict=True)])
     totals: Counter = Counter()
     cited_total = cited_ok = uncited_total = uncited_ok = 0
-    rows = ["| Question | claims | supported | definition | partial | unsupported | meta |", "|---|---|---|---|---|---|---|"]
+    rows = [
+        "| Question | claims | supported | definition | partial | unsupported | meta |",
+        "|---|---|---|---|---|---|---|",
+    ]
     flagged: list[str] = []
     failed = 0
-    for (q, _, _), res in zip(answered, judged):
+    for (q, _, _), res in zip(answered, judged, strict=True):
         if isinstance(res, str):
             failed += 1
             rows.append(f"| {q} | {res} | | | | | |")
             continue
         c = Counter(v["label"] for v in res)
         totals.update(c)
-        rows.append(f"| {q} | {len(res)} | {c['supported']} | {c['definition']} | {c['partial']} | {c['unsupported']} | {c['meta']} |")
+        rows.append(
+            f"| {q} | {len(res)} | {c['supported']} | {c['definition']} | {c['partial']} | "
+            f"{c['unsupported']} | {c['meta']} |"
+        )
         for v in res:
             if v["label"] == "meta":
                 continue
@@ -149,15 +164,19 @@ def report(answered: list[tuple[str, list[str], str]]) -> list[str]:
                 uncited_total += 1
                 uncited_ok += v["label"] in ("supported", "definition")
             if v["label"] in ("partial", "unsupported"):
-                flagged.append(f"- **{v['label']}** ({q}): {v['text']}  \n  _not in the sources:_ {v['unsupported_part']}")
+                flagged.append(
+                    f"- **{v['label']}** ({q}): {v['text']}  \n  _not in the sources:_ {v['unsupported_part']}"
+                )
     factual = totals["supported"] + totals["definition"] + totals["partial"] + totals["unsupported"]
     lines += [
-        f"{len(answered) - failed} answers judged ({failed} judge failures), {factual} factual claims, {totals['meta']} meta sentences.",
+        f"{len(answered) - failed} answers judged ({failed} judge failures), {factual} factual claims, "
+        f"{totals['meta']} meta sentences.",
         "",
         "| Metric | Value |",
         "|---|---|",
         f"| Factual claims supported | {_pct(totals['supported'] + totals['definition'], factual)} |",
-        f"| ... of which add an allowed bracketed definition (prompt rule 1a) | {_pct(totals['definition'], factual)} |",
+        "| ... of which add an allowed bracketed definition (prompt rule 1a) | "
+        f"{_pct(totals['definition'], factual)} |",
         f"| Partial (adds something not allowed) | {_pct(totals['partial'], factual)} |",
         f"| Unsupported | {_pct(totals['unsupported'], factual)} |",
         f"| Cited claims supported by the chunks they cite | {_pct(cited_ok, cited_total)} |",

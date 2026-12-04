@@ -2,10 +2,11 @@
 
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Iterator
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import IO, Iterator
+from typing import IO
 
 from .schemas import Link, Topic
 
