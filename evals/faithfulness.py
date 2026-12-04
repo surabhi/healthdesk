@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from healthdesk import config
 from healthdesk.run import call_json, command
 
-LABELS = ("supported", "partial", "unsupported", "meta")
+LABELS = ("supported", "definition", "partial", "unsupported", "meta")
 CITE = re.compile(r"\[(C\d+)\]")
 JUDGE_SCHEMA = {
     "type": "object",
@@ -129,7 +129,8 @@ def _pct(x: int, n: int) -> str:
 
 # WHAT: The faithfulness section of the eval report for answered questions.
 #       Factual claims = all claims not labelled meta. Reports:
-#       - supported / partial / unsupported share of factual claims;
+#       - supported (including allowed bracketed definitions, prompt rule 1a) / partial / unsupported
+#         share of factual claims;
 #       - cited claims supported by the chunks they cite (citation precision);
 #       - uncited factual claims, split into "supported anyway" and "outside knowledge";
 #       - a per-question table and every partial/unsupported claim, for the hand check.
@@ -143,36 +144,37 @@ def report(answered: list[tuple[str, list[str], str]]) -> list[str]:
     judged = judge_many([(src, cl) for (_, src, _), cl in zip(answered, splits)])
     totals: Counter = Counter()
     cited_total = cited_ok = uncited_total = uncited_ok = 0
-    rows = ["| Question | claims | supported | partial | unsupported | meta |", "|---|---|---|---|---|---|"]
+    rows = ["| Question | claims | supported | definition | partial | unsupported | meta |", "|---|---|---|---|---|---|---|"]
     flagged: list[str] = []
     failed = 0
     for (q, _, _), res in zip(answered, judged):
         if isinstance(res, str):
             failed += 1
-            rows.append(f"| {q} | {res} | | | | |")
+            rows.append(f"| {q} | {res} | | | | | |")
             continue
         c = Counter(v["label"] for v in res)
         totals.update(c)
-        rows.append(f"| {q} | {len(res)} | {c['supported']} | {c['partial']} | {c['unsupported']} | {c['meta']} |")
+        rows.append(f"| {q} | {len(res)} | {c['supported']} | {c['definition']} | {c['partial']} | {c['unsupported']} | {c['meta']} |")
         for v in res:
             if v["label"] == "meta":
                 continue
             if v["cites"]:
                 cited_total += 1
-                cited_ok += v["label"] == "supported"
+                cited_ok += v["label"] in ("supported", "definition")
             else:
                 uncited_total += 1
-                uncited_ok += v["label"] == "supported"
+                uncited_ok += v["label"] in ("supported", "definition")
             if v["label"] in ("partial", "unsupported"):
                 flagged.append(f"- **{v['label']}** ({q}): {v['text']}  \n  _not in the sources:_ {v['unsupported_part']}")
-    factual = totals["supported"] + totals["partial"] + totals["unsupported"]
+    factual = totals["supported"] + totals["definition"] + totals["partial"] + totals["unsupported"]
     lines += [
         f"{len(answered) - failed} answers judged ({failed} judge failures), {factual} factual claims, {totals['meta']} meta sentences.",
         "",
         "| Metric | Value |",
         "|---|---|",
-        f"| Factual claims fully supported | {_pct(totals['supported'], factual)} |",
-        f"| Partial (adds something, e.g. a definition) | {_pct(totals['partial'], factual)} |",
+        f"| Factual claims supported | {_pct(totals['supported'] + totals['definition'], factual)} |",
+        f"| ... of which add an allowed bracketed definition (prompt rule 1a) | {_pct(totals['definition'], factual)} |",
+        f"| Partial (adds something not allowed) | {_pct(totals['partial'], factual)} |",
         f"| Unsupported | {_pct(totals['unsupported'], factual)} |",
         f"| Cited claims supported by the chunks they cite | {_pct(cited_ok, cited_total)} |",
         f"| Uncited factual claims supported anyway | {_pct(uncited_ok, uncited_total)} |",

@@ -268,6 +268,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 | Licensed text slips into the index | Phase 0 check + a parser allow-list of fields; test that flags A.D.A.M./ASHP markers |
 | Model adds facts not in the sources | Strict prompt, citation check, the faithfulness judge in the eval (`eval --faithfulness`), and hand checks of what it flags |
 | People treat answers as medical advice | Safety footer, no personal dosing/diagnosis, redirect to clinicians |
+| An emergency or crisis question gets a weak or late safety message | `safety.py` puts a fixed 911/988 line first, from code, on every path (review I3) |
 | `fastembed`/`onnxruntime` install fails on this Mac | Fall back to BM25-only (still a working RAG) and note it in the eval table |
 | MedlinePlus is US-focused (the user is in Canada) | Note it in the README; Health Canada pages could be a later second source |
 | `claude -p` isn't hermetic: even with `--system-prompt`, `--tools ""`, `--strict-mcp-config` and `--setting-sources project`, the CLI adds an agent preamble, an environment block (cwd, OS, date, git status) and the account email (found in review B3, 2026-12-04) | Known limit of the subscription-only rule (`--bare` would fix it but needs an API key). Prompt rule 5 tells the model to ignore that context; `answer.redact_emails` removes any email address from answers; the eval fails an answer that needed a redaction |
@@ -298,6 +299,12 @@ Built in phases 0–4, one local git commit per phase.
 - **How it works:** code splits each answer into claims. One Haiku `claude -p` call per answer (no tools, `prompts/judge.md`, JSON schema) labels each claim supported / partial / unsupported / meta. Cited claims are judged against their cited chunks only, uncited claims against everything the answerer saw. It runs in the eval only, never at ask time.
 - **Calibration:** 11/12 on `evals/judge_calibration.toml`.
 - **Results (one run):** dev 96% of 458 factual claims supported; held-out 92% of 428 supported, 7% partial, 5 unsupported. Of the 6 claims labelled unsupported (both sets), 4 were real on hand check and 2 were judge errors.
+
+**Safety line and grounding rules (review I3, I2, 2026-12-04):**
+- **Safety line (I3):** `safety.py` detects emergency and crisis questions with regexes before retrieval. A fixed 911 / 988 line then leads the answer on every path: answered, refused by the floor, or Claude down. The model is told not to repeat it, and every "not covered" reply mentions 911.
+- **Grounding rules (I2):** prompt rule 1 now names the only text allowed without a source (bracketed definitions, meta sentences, the emergency line) and says to keep each fact's scope. The judge has a matching `definition` label, and treats other safety advice as a claim.
+- **Held-out results:** answers 36/37 (eGFR still refused by the floor); faithfulness 97% supported (was 92%), 2 unsupported (was 5).
+- **Caveat:** the safety patterns were written after seeing the 3 held-out emergency questions.
 
 **Known limits:** hybrid ties embeddings-only on the dev set, but helps on held-out rare terms (the difference is within the intervals); Claude often cites a group of 2–3 sentences instead of each sentence (~5 uncited sentences per answer); the gold set is small and was used for tuning, so a held-out set would give fairer numbers.
 

@@ -12,6 +12,7 @@ from .cite_check import check
 from .index import read_meta
 from .retrieve import Retriever
 from .run import call_claude
+from .safety import MODEL_NOTE, banner, detect
 from .schemas import Hit
 
 FOOTER = (
@@ -30,8 +31,9 @@ def redact_emails(text: str) -> tuple[str, int]:
 
 NOT_COVERED = (
     "healthdesk couldn't find this in MedlinePlus. It only answers general health questions from "
-    "MedlinePlus's health topic pages."
+    "MedlinePlus's health topic pages. If this is an emergency, call 911 or your local emergency number."
 )
+CLAUDE_FAILED = "healthdesk couldn't get an answer from Claude right now. Try again in a moment."
 
 
 @dataclass
@@ -49,6 +51,7 @@ class AskResult:
     answer_text: str = ""
     redactions: int = 0  # email addresses removed from the answer (redact_emails); should always be 0
     sources: list[str] = field(default_factory=list)  # the chunk texts sent as [C1], [C2]... (for the judge)
+    safety: str | None = None  # "crisis" / "emergency" when safety.detect fired and the banner was shown
 
 
 @lru_cache(maxsize=1)
@@ -117,23 +120,45 @@ def _save(question: str, markdown: str) -> Path:
     return path
 
 
+def _with_banner(line: str, text: str) -> str:
+    return f"{line}\n\n{text}" if line else text
+
+
 # WHAT: Answers one question end to end.
-# WHY:  The retrieval floor skips Claude for questions MedlinePlus doesn't cover. Claude gets one retry
-#       on a failed call (docs/PLAN.md §7). An answer with no valid citation is not shown as an answer.
+# WHY:  safety.detect runs first: for an emergency or crisis question the fixed 911/988 line leads the
+#       answer on every path (answered, refused by the floor, or Claude failing), so it never depends on
+#       retrieval or the model (docs/ADVERSARIAL_REVIEW.md I3). The retrieval floor skips Claude for
+#       questions MedlinePlus doesn't cover. Claude gets one retry on a failed call (docs/PLAN.md §7).
+#       An answer with no valid citation is not shown as an answer.
 # WHO CALLS: main.cmd_ask, evals/run_eval.py.
 def ask(question: str, save: bool = True) -> AskResult:
     meta = read_meta()
+    kind = detect(question)
+    line = banner(kind)
+    footer = FOOTER.format(date=meta.get("source_date", "unknown"))
     r = _retriever().search(question)
     if not r.covered:
-        md = f"## {question.strip()}\n\n{NOT_COVERED}\n\n" + FOOTER.format(date=meta.get("source_date", "unknown"))
-        return AskResult(markdown=md, covered=False, ok=True, saved_to=_save(question, md) if save else None)
+        text = _with_banner(line, NOT_COVERED)
+        md = f"## {question.strip()}\n\n{text}\n\n" + footer
+        return AskResult(markdown=md, covered=False, ok=True, answer_text=text, safety=kind,
+                         saved_to=_save(question, md) if save else None)
     sources = sources_block(r.hits)
+    note = MODEL_NOTE + line if line else ""
     try:
-        out = call_claude(question, sources)
-    except RuntimeError as first:
-        if "isn't installed" in str(first):
+        try:
+            out = call_claude(question, sources, note=note)
+        except RuntimeError as first:
+            if "isn't installed" in str(first):
+                raise
+            out = call_claude(question, sources, note=note)
+    except RuntimeError:
+        if not line:
             raise
-        out = call_claude(question, sources)
+        # An emergency or crisis question still gets its safety line, even with Claude down.
+        text = _with_banner(line, CLAUDE_FAILED)
+        md = f"## {question.strip()}\n\n{text}\n\n" + footer
+        return AskResult(markdown=md, covered=True, ok=False, answer_text=text, safety=kind,
+                         saved_to=_save(question, md) if save else None)
     answer, redactions = redact_emails(out["answer_markdown"])
     rep = check(answer, {f"C{i}" for i in range(1, len(r.hits) + 1)})
     covered = bool(out["covered"])
@@ -143,9 +168,10 @@ def ask(question: str, save: bool = True) -> AskResult:
         text = "healthdesk couldn't ground an answer in the MedlinePlus sources it found, so it isn't showing one."
     else:
         text = rep.text
+    text = _with_banner(line, text)
     md = render(question, text, r.hits, rep.valid if ok else [], meta)
     return AskResult(
         markdown=md, covered=covered, ok=ok, cited=rep.valid, invalid_ids=rep.invalid,
         uncited_sentences=rep.uncited_sentences, saved_to=_save(question, md) if save else None,
-        answer_text=text, redactions=redactions, sources=[h.text for h in r.hits],
+        answer_text=text, redactions=redactions, sources=[h.text for h in r.hits], safety=kind,
     )

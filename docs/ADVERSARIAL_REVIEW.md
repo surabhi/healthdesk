@@ -171,7 +171,13 @@ All of these are harmless and arguably helpful, but they show that "every fact c
 
 The plan put "LLM-judge" out of scope. Since nothing is fixed, I'd bring it back: it turns this from "RAG demo" into "evaluated RAG".
 
-### I2. The prompt's rules conflict, so the model adds outside knowledge by design. **Verified**
+### I2. The prompt's rules conflict, so the model adds outside knowledge by design. **Verified** · **FIXED 2026-12-04**
+
+> **Status:** Fixed.
+> - **Prompt:** rule 1 now lists the only text allowed without a source: (a) a short bracketed definition, when the sources don't explain the term; (b) meta sentences about coverage or redirects; (c) the emergency or crisis line. Anything else, including safety tips and pronunciations, is forbidden. A "keep each fact's scope" rule targets the aplastic-anemia and Td/Tdap slips.
+> - **Judge:** a new `definition` label for allowed glosses, and a rule that other safety advice is a claim, not meta. 2 new calibration items; calibration is 14/14, but that rule was written after the first run's miss.
+> - **Held-out faithfulness:** 97% supported (was 92%), 2% partial (was 7%), 2 unsupported (was 5).
+> - **Still left:** emergency answers sometimes add "only a provider can tell"; the judge flags it.
 
 - Rule 1 says use only the sources, *even if you are sure*.
 - Rule 3 says explain every medical term the first time.
@@ -183,7 +189,14 @@ The model resolves the conflict by adding glosses and safety advice from its own
 - Make the exceptions explicit. "You may add (a) plain-language definitions of terms and (b) the emergency or crisis line without a citation. Nothing else."
 - Then let the faithfulness judge (I1) and the uncited counter skip exactly those two categories.
 
-### I3. The emergency and crisis handling depends on retrieval. **Verified**
+### I3. The emergency and crisis handling depends on retrieval. **Verified** · **FIXED 2026-12-04**
+
+> **Status:** Fixed.
+> - **Detection:** `safety.py` detects emergency signs happening now, and any mention of suicide or self-harm, before retrieval.
+> - **The line:** a fixed line from code leads the answer on every path (answered, refused by the floor, Claude failing): 911, or 988 (U.S. and Canada) plus 911 for a crisis. The model is told it's there, so it doesn't repeat it.
+> - **Fallback:** `NOT_COVERED` now mentions 911.
+> - **Tests:** `tests/test_safety.py` has 20 phrase tests (including 6 negatives such as "What are the warning signs of a stroke?") and the first mocked `ask()` tests, which also partly cover O12.
+> - **Results:** all 4 emergency and crisis questions across dev and test pass, with no false triggers on the other 74. The patterns were written after seeing them, so treat that as a check, not held-out evidence.
 
 The 911 and 988 behaviour only happens if the question first passes the floor:
 - "My lips are turning blue and I can't catch my breath" had a best cosine of **0.607**, just 0.007 above MIN_COSINE, with no title match.

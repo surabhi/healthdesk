@@ -197,7 +197,7 @@ def run(answers: bool = False, split: str = "dev", faithfulness: bool = False) -
             from faithfulness import report  # evals/faithfulness.py
 
             faith = report(answered)
-            print("\n".join(faith[: faith.index("| Question | claims | supported | partial | unsupported | meta |")]))
+            print("\n".join(faith[: faith.index("| Question | claims | supported | definition | partial | unsupported | meta |")]))
             out += faith
         out += ans_lines
     text = "\n".join(out) + "\n"

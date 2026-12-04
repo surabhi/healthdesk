@@ -48,9 +48,10 @@ def command(prompt: str, system_name: str, schema: dict, model: str, budget: str
     ]
 
 
-def build_command(question: str, model: str = config.ANSWER_MODEL) -> list[str]:
-    """The answerer's command: prompts/answerer.md, ANSWER_SCHEMA, Sonnet."""
-    prompt = f"Question: {question}\n\nAnswer it using only the sources on stdin."
+def build_command(question: str, model: str = config.ANSWER_MODEL, note: str = "") -> list[str]:
+    """The answerer's command: prompts/answerer.md, ANSWER_SCHEMA, Sonnet. `note` is extra guidance from
+    code (the safety banner, safety.MODEL_NOTE), added after the question."""
+    prompt = f"Question: {question}\n\nAnswer it using only the sources on stdin." + (f"\n\n{note}" if note else "")
     return command(prompt, "answerer.md", ANSWER_SCHEMA, model, config.MAX_BUDGET_USD)
 
 
@@ -80,6 +81,6 @@ def call_json(cmd: list[str], stdin: str) -> dict:
     return out["structured_output"]
 
 
-def call_claude(question: str, sources: str, model: str = config.ANSWER_MODEL) -> dict:
+def call_claude(question: str, sources: str, model: str = config.ANSWER_MODEL, note: str = "") -> dict:
     """One grounded answer: the question in the prompt, the sources on stdin. Used by answer.ask."""
-    return call_json(build_command(question, model), sources)
+    return call_json(build_command(question, model, note), sources)

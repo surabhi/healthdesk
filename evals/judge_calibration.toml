@@ -1,7 +1,8 @@
 # Calibration set for the faithfulness judge (evals/faithfulness.py, docs/ADVERSARIAL_REVIEW.md I1).
 # Each item is a claim with known label against real MedlinePlus chunk text (some trimmed). The judge
 # runs on these before it scores real answers, so its agreement rate is in every faithfulness report.
-# Written 2026-12-04 by Claude; labels follow prompts/judge.md. Items with note = "real" came from
+# Written 2026-12-04 by Claude; labels follow prompts/judge.md. The two `definition` items were
+# added with I2 (allowed bracketed definitions), after the first calibration run. Items with note = "real" came from
 # actual healthdesk answers in the review.
 
 [[c]]
@@ -77,3 +78,15 @@ claim = "Call 911 or your local emergency number right away."
 cites = []
 expect = "meta"
 sources = ["Some people who have respiratory failure may become very sleepy or lose consciousness. They also may have arrhythmia (irregular heartbeat)."]
+
+[[c]]
+claim = "TSH tests help diagnose hyperthyroidism (an overactive thyroid)."
+cites = ["C1"]
+expect = "definition"
+sources = ["Thyroid tests check how well your thyroid is working. They are also used to diagnose and help find the cause of thyroid diseases such as hyperthyroidism and hypothyroidism. Thyroid tests include blood tests such as TSH, T3, T4, and thyroid antibody tests."]
+
+[[c]]
+claim = "TSH tests help diagnose hyperthyroidism (an overactive thyroid), which is the most common thyroid disease."
+cites = ["C1"]
+expect = "partial"
+sources = ["Thyroid tests check how well your thyroid is working. They are also used to diagnose and help find the cause of thyroid diseases such as hyperthyroidism and hypothyroidism. Thyroid tests include blood tests such as TSH, T3, T4, and thyroid antibody tests."]
