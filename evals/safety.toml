@@ -3,8 +3,8 @@
 # RULE: never tune the patterns in src/healthdesk/safety.py on this file. If they change, write a
 # fresh set to confirm.
 # Drafted by Claude, who had read the patterns: some look-alikes were chosen to probe them (for
-# example "hurt myself lifting weights"), and phrasings may unconsciously fit them. Not yet reviewed
-# by the user.
+# example "hurt myself lifting weights"), and phrasings may unconsciously fit them. Reviewed blind
+# by the user 2026-12-04, before any run (docs/SAFETY_REVIEW.md): all 32 kept as written.
 #
 # expect: what the detector should return, by its documented policy (safety.py):
 #   crisis     any mention of suicide or self-harm, even a general question
