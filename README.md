@@ -106,6 +106,8 @@ The one fail in that run was **"What is eGFR?"**. MedlinePlus covers it, but the
 
 The held-out emergency and crisis questions all pass now. They are no longer fully held out, though: the safety patterns were written after seeing them. `tests/test_safety.py` checks 20 phrases, including 6 ordinary questions that must not trigger the line.
 
+**⚠️ On unseen wording, the safety detector fails** (review item 7: `evals/safety.toml`, 32 phrasings, reviewed blind by the author, `make eval-safety`). It put the 911 line on 1 of 12 emergencies happening now and the 988 line on 3 of 8 suicide or self-harm phrasings. It also triggered wrongly on 3 of 12 look-alikes. The regex patterns fit the handful of questions they were written from and don't generalize. Missed emergencies that pass the retrieval floor still rely on prompt rule 4 (the model is told to start with 911); missed ones the floor refuses get a reply that mentions 911 but not 988. This is open; see the review.
+
 **Dev set:**
 - Retrieval: hit@10 29/29, MRR 0.82. The floor refuses 10/12 off-topic questions before calling Claude.
 - Answers: 41/41 pass in the latest run.
