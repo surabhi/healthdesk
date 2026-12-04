@@ -140,7 +140,16 @@ No CLAUDE.md or auto-memory was loaded, which is good. Nothing leaves your machi
 
 ## I: Important
 
-### I1. No faithfulness measurement: the core RAG metric is missing. **Verified**
+### I1. No faithfulness measurement: the core RAG metric is missing. **Verified** · **FIXED 2026-12-04**
+
+> **Status:** Fixed. `healthdesk eval --faithfulness` runs `evals/faithfulness.py`:
+> - **How it works:** code splits each answer into claims; one Haiku `claude -p` judge call per answer (`prompts/judge.md`, no tools, JSON schema) labels each claim supported, partial, unsupported or meta. Cited claims are judged against their cited chunks only.
+> - **Calibration:** 11/12 on `evals/judge_calibration.toml`. The miss is "don't drive yourself", labelled meta: the boundary I2 still has to define.
+> - **Held-out results:** 92% of 428 factual claims supported, 7% partial, 5 unsupported. Cited claims are backed by their cited chunks 93% of the time.
+> - **Dev results:** 96% supported.
+> - **Hand check:** 4 of the 6 "unsupported" verdicts were real; 2 were judge errors.
+> - **Real slips the judge found:** the causes of aplastic anemia stated as causes of anemia in general; the Td booster interval applied to Tdap; a model-added pronunciation; a wrong "sources don't cover celiac testing".
+> - `uncited_sentences` (I4) is now superseded: the judge separates meta sentences from facts and reports uncited facts the sources support anyway (89–93%).
 
 The only grounding signals are:
 - `invalid_ids`: always 0, and it can only catch made-up ids.

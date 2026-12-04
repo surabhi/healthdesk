@@ -266,7 +266,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 |---|---|
 | The dated file name changes or today's file isn't out yet | Look back up to 6 dates; also scrape the link from `xml.html` as a fallback |
 | Licensed text slips into the index | Phase 0 check + a parser allow-list of fields; test that flags A.D.A.M./ASHP markers |
-| Model adds facts not in the sources | Strict prompt, citation check, hand checks of gold-set answers |
+| Model adds facts not in the sources | Strict prompt, citation check, the faithfulness judge in the eval (`eval --faithfulness`), and hand checks of what it flags |
 | People treat answers as medical advice | Safety footer, no personal dosing/diagnosis, redirect to clinicians |
 | `fastembed`/`onnxruntime` install fails on this Mac | Fall back to BM25-only (still a working RAG) and note it in the eval table |
 | MedlinePlus is US-focused (the user is in Canada) | Note it in the README; Health Canada pages could be a later second source |
@@ -293,6 +293,11 @@ Built in phases 0–4, one local git commit per phase.
 - Retrieval: hybrid hit@10 31/31 (89–100%), BM25-only 31/31, embeddings-only 29/31 (it misses eGFR and the stroke emergency).
 - Answers: 35/37. The fails are eGFR (refused by the floor at cosine 0.58) and the crisis question (911 and 988 come in the second sentence).
 - Dev set on the new metrics: hybrid hit@3/5/10 = 26/27/29 of 29, MRR 0.82.
+
+**Faithfulness judge (review I1, 2026-12-04):** `evals/faithfulness.py`. LLM-judge scoring, which §0 had left out of the MVP, was brought back because it is the core RAG metric.
+- **How it works:** code splits each answer into claims. One Haiku `claude -p` call per answer (no tools, `prompts/judge.md`, JSON schema) labels each claim supported / partial / unsupported / meta. Cited claims are judged against their cited chunks only, uncited claims against everything the answerer saw. It runs in the eval only, never at ask time.
+- **Calibration:** 11/12 on `evals/judge_calibration.toml`.
+- **Results (one run):** dev 96% of 458 factual claims supported; held-out 92% of 428 supported, 7% partial, 5 unsupported. Of the 6 claims labelled unsupported (both sets), 4 were real on hand check and 2 were judge errors.
 
 **Known limits:** hybrid ties embeddings-only on the dev set, but helps on held-out rare terms (the difference is within the intervals); Claude often cites a group of 2–3 sentences instead of each sentence (~5 uncited sentences per answer); the gold set is small and was used for tuning, so a held-out set would give fairer numbers.
 

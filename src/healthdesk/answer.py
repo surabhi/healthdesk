@@ -48,6 +48,7 @@ class AskResult:
     # `markdown`, because the footer always says "clinician" (docs/ADVERSARIAL_REVIEW.md B2).
     answer_text: str = ""
     redactions: int = 0  # email addresses removed from the answer (redact_emails); should always be 0
+    sources: list[str] = field(default_factory=list)  # the chunk texts sent as [C1], [C2]... (for the judge)
 
 
 @lru_cache(maxsize=1)
@@ -146,5 +147,5 @@ def ask(question: str, save: bool = True) -> AskResult:
     return AskResult(
         markdown=md, covered=covered, ok=ok, cited=rep.valid, invalid_ids=rep.invalid,
         uncited_sentences=rep.uncited_sentences, saved_to=_save(question, md) if save else None,
-        answer_text=text, redactions=redactions,
+        answer_text=text, redactions=redactions, sources=[h.text for h in r.hits],
     )

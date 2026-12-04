@@ -50,6 +50,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/healthdesk eval                                          # retrieval metrics (no Claude)
 .venv/bin/healthdesk eval --set test                               # held-out set (default: --set dev, the tuning set)
 .venv/bin/healthdesk eval --answers                                # + one Sonnet answer per question (~2.5 min)
+.venv/bin/healthdesk eval --faithfulness                           # + answers, judged claim by claim (Haiku; ~3 min)
 .venv/bin/pytest                                                   # unit tests (no network, no Claude)
 ```
 
@@ -88,11 +89,29 @@ The 2 fails:
 - Retrieval: hit@10 29/29, MRR 0.82. The floor refuses 10/12 off-topic questions before calling Claude.
 - Answers: 41/41 pass. An earlier run, before the prompt change for review B3, got 40/41: answers vary from run to run, and every number here is a single run.
 
-A claim-by-claim hand check of 4 answers found every claim supported by its cited source.
+**Faithfulness** (`healthdesk eval --faithfulness`, one extra Haiku call per answer):
+- **How it works:** code splits each answer into claims. A judge (`claude -p --model haiku`, no tools, `prompts/judge.md`) labels each claim *supported*, *partial* (adds something, such as a definition), *unsupported* or *meta* (about coverage, a redirect, or 911). Cited claims are judged only against the chunks they cite.
+- **Calibration:** before scoring, the judge runs on 12 claims with known labels (`evals/judge_calibration.toml`). It agrees on 11. The miss is "don't drive yourself", which it calls meta rather than unsupported.
 
-Caveats:
-- There's no automatic faithfulness score yet.
-- Claude often cites a group of 2–3 sentences rather than every sentence (the eval counts ~5 uncited sentences per answer).
+| Set | Factual claims | Supported | Partial | Unsupported | Cited claims backed by their cited chunks |
+|---|---|---|---|---|---|
+| dev (29 answers) | 458 | 96% | 4% | 1 claim | 97% |
+| **held-out test (30 answers)** | 428 | **92%** | 7% | 5 claims | 93% |
+
+**Hand check of the judge's 6 "unsupported" claims:** 4 are real.
+- 3 are safety or pronunciation notes the model added itself.
+- 1 is an answer wrongly saying the sources don't cover celiac testing.
+- The other 2 are judge errors: its own notes say the source supports them.
+
+The partials catch real slips too:
+- the causes of *aplastic* anemia given as causes of anemia in general
+- the Td booster schedule ("every 10 years") applied to Tdap
+
+Most of the other partials are definitions the model adds in brackets, which the prompt invites (review I2).
+
+Treat the percentages as a judge's estimate from one run, not ground truth.
+
+A claim-by-claim hand check of 4 answers, done before the judge existed, found every claim supported by its cited source.
 
 ## Data and licensing
 
@@ -104,8 +123,8 @@ MedlinePlus is U.S.-focused (for example "call 911"), and this is general inform
 
 ```
 src/healthdesk/   download, parse, chunk, index, retrieve, answer, cite_check, run (claude -p), main (CLI)
-prompts/          answerer.md (the system prompt)
-evals/            dev.toml (tuning), test.toml (held out), run_eval.py, results/ (gitignored)
+prompts/          answerer.md (the system prompt), judge.md (the faithfulness judge, eval only)
+evals/            dev.toml (tuning), test.toml (held out), run_eval.py, faithfulness.py + judge_calibration.toml, results/ (gitignored)
 tests/            unit tests + a 15-topic real-data fixture
 data/, output/    gitignored: index, model cache, raw downloads, saved answers
 docs/PLAN.md      the plan and decisions

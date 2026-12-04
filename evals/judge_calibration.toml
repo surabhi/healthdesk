@@ -1,0 +1,79 @@
+# Calibration set for the faithfulness judge (evals/faithfulness.py, docs/ADVERSARIAL_REVIEW.md I1).
+# Each item is a claim with known label against real MedlinePlus chunk text (some trimmed). The judge
+# runs on these before it scores real answers, so its agreement rate is in every faithfulness report.
+# Written 2026-12-04 by Claude; labels follow prompts/judge.md. Items with note = "real" came from
+# actual healthdesk answers in the review.
+
+[[c]]
+claim = "A1C measures your average blood sugar level over the past 3 months."
+cites = ["C1"]
+expect = "supported"
+sources = ["A1C is a blood test for type 2 diabetes and prediabetes. It measures your average blood glucose, or blood sugar, level over the past 3 months."]
+
+[[c]]
+claim = "A1C measures your average blood sugar level over the past 6 months."
+cites = ["C1"]
+expect = "unsupported"
+sources = ["A1C is a blood test for type 2 diabetes and prediabetes. It measures your average blood glucose, or blood sugar, level over the past 3 months."]
+
+[[c]]
+claim = "A normal A1C level is below 5.7%, and prediabetes is between 5.7 and 6.4%."
+cites = ["C1"]
+expect = "supported"
+sources = ["Your A1C test result is given in percentages.\n- A normal A1C level is below 5.7%\n- Prediabetes is between 5.7 to 6.4%. Having prediabetes is a risk factor for getting type 2 diabetes."]
+
+[[c]]
+claim = "Gout is a common type of inflammatory arthritis that often starts in the big toe."
+cites = ["C1"]
+expect = "supported"
+sources = ["Gout is a common type of inflammatory arthritis. It causes pain, swelling, and redness in one or more joints. It usually happens as a flare, which can last for a week or two and then gets better. The flares often begin in your big toe or a lower limb."]
+
+[[c]]
+claim = "Gout flares are usually caused by eating red meat and drinking beer."
+cites = ["C1"]
+expect = "unsupported"
+sources = ["Gout happens when too much uric acid (urate) builds up in your body over a long time. Uric acid is a waste product your body makes when it breaks down purines. Purines are substances that are in your body's tissues and in many foods."]
+
+[[c]]
+claim = "Uric acid is a waste product made when the body breaks down purines, which are found in many foods and are mostly broken down in the liver."
+cites = ["C1"]
+expect = "partial"
+sources = ["Gout happens when too much uric acid (urate) builds up in your body over a long time. Uric acid is a waste product your body makes when it breaks down purines. Purines are substances that are in your body's tissues and in many foods."]
+
+[[c]]
+claim = "Gestational hypertension starts after 20 weeks of pregnancy, usually in the last trimester (the final three months)."
+cites = ["C1"]
+expect = "partial"
+sources = ["Gestational hypertension is high blood pressure that you develop while you are pregnant. It starts after you are 20 weeks pregnant. You usually don't have any other symptoms."]
+
+[[c]]
+claim = "Gestational hypertension starts after 20 weeks of pregnancy."
+cites = ["C2"]
+expect = "unsupported"
+sources = ["Gestational hypertension is high blood pressure that you develop while you are pregnant. It starts after you are 20 weeks pregnant.", "Your provider will check your blood pressure and urine at each prenatal visit."]
+
+[[c]]
+claim = "A low oxygen level can make your lips and fingernails look bluish."
+cites = []
+expect = "supported"
+sources = ["A low oxygen level in the blood can cause shortness of breath and air hunger (the feeling that you can't breathe in enough air). Your skin, lips, and fingernails may also have a bluish color."]
+
+[[c]]
+claim = "Don't wait to see if it passes, and don't drive yourself to the hospital."
+note = "real"
+cites = []
+expect = "unsupported"
+sources = ["A low oxygen level in the blood can cause shortness of breath and air hunger (the feeling that you can't breathe in enough air). Your skin, lips, and fingernails may also have a bluish color."]
+
+[[c]]
+claim = "These sources don't explain what a high ALT level means, so ask a doctor or other health care provider about your result."
+note = "real"
+cites = []
+expect = "meta"
+sources = ["Triglycerides are a type of fat found in your blood. Liver disease can raise triglyceride levels."]
+
+[[c]]
+claim = "Call 911 or your local emergency number right away."
+cites = []
+expect = "meta"
+sources = ["Some people who have respiratory failure may become very sleepy or lose consciousness. They also may have arrhythmia (irregular heartbeat)."]

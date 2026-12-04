@@ -47,4 +47,8 @@ TITLE_RESCUE_MIN_COSINE = 0.50
 ANSWER_MODEL = "sonnet"
 MAX_BUDGET_USD = "0.50"  # per claude -p call
 CLAUDE_TIMEOUT_S = 240
+# Faithfulness judge (eval only, never at ask time; docs/ADVERSARIAL_REVIEW.md I1)
+JUDGE_MODEL = "haiku"
+JUDGE_BUDGET_USD = "0.20"  # per judge call
+JUDGE_WORKERS = 4  # judge calls run in parallel (they don't touch the index)
 STALE_DAYS = 30

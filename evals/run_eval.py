@@ -152,14 +152,17 @@ def retrieval_eval(gold: list[dict], r: Retriever) -> tuple[list[str], dict]:
 #       first for emergency questions (check_answer). Every answer is written out
 #       in full for the hand faithfulness check (docs/PLAN.md §10).
 # WHO CALLS: run, with --answers.
-def answer_eval(gold: list[dict]) -> list[str]:
+def answer_eval(gold: list[dict]) -> tuple[list[str], list[tuple[str, list[str], str]]]:
     from healthdesk.answer import ask
 
     rows = ["## Answers (hybrid + Sonnet)", "", "| Question | kind | covered | cited | invalid ids | uncited sentences | check |", "|---|---|---|---|---|---|---|"]
     full: list[str] = ["## Full answers (for the hand check)", ""]
     passed = 0
+    answered: list[tuple[str, list[str], str]] = []  # for the faithfulness judge
     for q in gold:
         a = ask(q["question"], save=False)
+        if a.covered and a.ok and a.answer_text:
+            answered.append((q["question"], a.sources, a.answer_text))
         ok = check_answer(q["kind"], a.covered, a.ok, a.invalid_ids, a.answer_text, a.redactions)
         passed += ok
         rows.append(
@@ -168,10 +171,10 @@ def answer_eval(gold: list[dict]) -> list[str]:
         )
         full += [f"### {q['question']}", "", a.markdown, "", "---", ""]
     rows += ["", f"**{passed}/{len(gold)} passed the code checks.**", ""]
-    return rows + full
+    return rows + full, answered
 
 
-def run(answers: bool = False, split: str = "dev") -> int:
+def run(answers: bool = False, split: str = "dev", faithfulness: bool = False) -> int:
     gold = load_gold(split)
     r = Retriever()
     check_titles(gold, r, split)
@@ -187,11 +190,21 @@ def run(answers: bool = False, split: str = "dev") -> int:
         "",
     ]
     lines, _ = retrieval_eval(gold, r)
-    out = head + lines + (answer_eval(gold) if answers else [])
+    out = head + lines
+    if answers or faithfulness:
+        ans_lines, answered = answer_eval(gold)
+        if faithfulness:
+            from faithfulness import report  # evals/faithfulness.py
+
+            faith = report(answered)
+            print("\n".join(faith[: faith.index("| Question | claims | supported | partial | unsupported | meta |")]))
+            out += faith
+        out += ans_lines
     text = "\n".join(out) + "\n"
     results = config.EVALS_DIR / "results"
     results.mkdir(parents=True, exist_ok=True)
-    path = results / f"{datetime.now():%Y-%m-%d_%H%M}_{split}{'_answers' if answers else ''}.md"
+    suffix = "_faithfulness" if faithfulness else "_answers" if answers else ""
+    path = results / f"{datetime.now():%Y-%m-%d_%H%M}_{split}{suffix}.md"
     path.write_text(text)
     print("\n".join(head + lines))
     print(f"\nFull report: {path}")
