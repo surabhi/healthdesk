@@ -174,6 +174,7 @@ healthdesk only reads the **Health Topics** summaries. That rules out several ki
 - **Lab results:** a few tests have topics (A1C, cholesterol, kidney and thyroid tests), but most single results ("high ALT", "high white blood cell count") aren't explained.
 - **"Why do I have this symptom?":** answers are partial. They name conditions the symptom belongs to, but can't work out your cause.
 - **U.S. guidance:** screening schedules, vaccine timing and emergency numbers follow U.S. practice. A reader in Canada should check Canadian guidance (for example, cervical screening intervals differ).
+- **Badly misspelled questions:** there is no spelling correction. "wat is diabeetus" shares no word with any topic, so BM25 finds nothing, and its embedding lands near unrelated topics (Prader-Willi Syndrome, Islet Cell Transplantation, Cryptosporidiosis) with a cosine of 0.65, above the floor. Claude then gets sources that don't answer the question; the prompt tells it to refuse in that case, but how often it does hasn't been measured. Ordinary typos in one word of a longer question are mostly fine, because the other words still match.
 
 In the realistic mix above, 6 of 20 questions got a full answer, 12 a partial one, and 2 were refused.
 
