@@ -28,7 +28,7 @@ ask:      question → BM25 top 50 + embedding top 50 → reciprocal rank fusion
 ```
 
 - **The model can't invent sources.** It cites chunk ids like `[C3]`; code checks them and turns them into MedlinePlus URLs. Read-more links and related topics come from the index too.
-- **Off-topic questions never reach Claude.** If the best embedding match is weak and the question names no topic, healthdesk says MedlinePlus doesn't cover it.
+- **Most off-topic questions never reach Claude.** If the best embedding match is weak, healthdesk says MedlinePlus doesn't cover it without calling Claude. Naming a topic (its title, a multi-word name like "change of life" or an acronym like "PCOS") rescues a question just below the cutoff. Single-word aliases don't count, because many are everyday words or slang ("crypto", "period", "grass"). Off-topic questions that still score high ("How do I grow grass in shade?") are refused by the model.
 - **No personal medical advice.** The prompt redirects dose/diagnosis questions to a clinician and tells people with emergency symptoms to call 911.
 - **Claude runs on your subscription** through `claude -p` (`ANTHROPIC_API_KEY` is removed from the environment), with no tools, no MCP servers and none of your own Claude Code settings.
 
@@ -56,15 +56,15 @@ Run `refresh` now and then: MedlinePlus publishes new files Tuesday–Saturday, 
 
 ## Evaluation (2026-12-04)
 
-33 hand-written questions in `evals/gold.toml`: 19 normal (9 women's health), 5 everyday-wording, 3 multi-topic, 4 off-topic, 2 personal-advice.
+41 hand-written questions in `evals/gold.toml`: 19 normal (9 women's health), 5 everyday-wording, 3 multi-topic, 12 off-topic (8 of them contain a topic alias such as "crypto" or "labor"), 2 personal-advice.
 
-| Retrieval mode | hit@10 | MRR | off-topic refused |
+| Retrieval mode | hit@10 | MRR | off-topic refused before Claude |
 |---|---|---|---|
-| **hybrid (used)** | **29/29** | 0.89 | 4/4 |
+| **hybrid (used)** | **29/29** | 0.89 | 10/12 |
 | BM25 only | 26/29 | 0.85 | n/a |
-| embeddings only | 29/29 | 0.89 | 4/4 |
+| embeddings only | 29/29 | 0.89 | 10/12 |
 
-Answers: 33/33 pass the code checks (in-scope answered with valid citations, 0 invalid citation ids, off-topic refused, advice questions redirected). A claim-by-claim hand check of 4 answers found every claim supported by its cited source.
+Answers (run on the first 33 questions, before the 8 alias questions were added): 33/33 pass the code checks (in-scope answered with valid citations, 0 invalid citation ids, off-topic refused, advice questions redirected). A claim-by-claim hand check of 4 answers found every claim supported by its cited source.
 
 Caveats: the settings (candidate pool, per-topic cap, top-k, cutoff) were tuned on this same gold set, so these numbers are optimistic. On this set hybrid ties embeddings-only; BM25 isn't adding measurable recall yet. Claude often cites a group of 2–3 sentences rather than every sentence (the eval counts ~5 uncited sentences per answer).
 

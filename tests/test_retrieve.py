@@ -1,7 +1,8 @@
 import pytest
 
 from healthdesk.index import build, read_meta
-from healthdesk.retrieve import Retriever, diverse_top, fts_query, rrf
+from healthdesk import config
+from healthdesk.retrieve import Retriever, diverse_top, fts_query, passes_floor, rrf, strong_alias
 
 from .conftest import FIXTURE
 from healthdesk.parse import iter_topics
@@ -41,3 +42,24 @@ def test_rrf_and_diversity():
     assert s[1] > s[3] > s[2]
     assert diverse_top([1, 2, 3, 4], {1: "a", 2: "a", 3: "a", 4: "b"}, k=3, cap=2) == [1, 2, 4]
     assert diverse_top([1, 2, 3], {1: "a", 2: "a", 3: "a"}, k=3, cap=2) == [1, 2, 3]
+
+
+def test_strong_alias():
+    # multi-word names and acronyms can rescue a question; single everyday/slang words can't (review B1)
+    assert strong_alias("PCOS") and strong_alias("AFib") and strong_alias("Change of life")
+    assert not strong_alias("Crypto") and not strong_alias("Period") and not strong_alias("Horse")
+
+
+def test_weak_alias_is_not_a_title_match(retriever):
+    assert retriever.title_match("what is pcos") is True  # acronym alias
+    assert retriever.title_match("what happens during the change of life") is True  # multi-word alias
+    assert retriever.title_match("what is grippe") is False  # single-word alias of Flu
+    assert retriever.title_match("tell me about migraine") is True  # a topic title always counts
+
+
+def test_floor():
+    lo, mid, hi = config.TITLE_RESCUE_MIN_COSINE - 0.01, config.TITLE_RESCUE_MIN_COSINE + 0.01, config.MIN_COSINE
+    assert passes_floor(hi, False, True)
+    assert passes_floor(mid, True, True) and not passes_floor(mid, False, True)
+    assert not passes_floor(lo, True, True)  # a name match no longer overrides a low cosine
+    assert passes_floor(None, False, True) and not passes_floor(None, True, False)

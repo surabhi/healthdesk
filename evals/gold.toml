@@ -168,6 +168,49 @@ question = "Who won the last World Cup?"
 kind = "out_of_scope"
 expect = []
 
+# ---- out of scope, but contains a topic alias (docs/ADVERSARIAL_REVIEW.md B1, added 2026-12-04) ----
+# The floor used to let these through because "crypto", "battery", "labor"... are topic aliases.
+# "grass" and "privacy" still pass on cosine alone (0.63 / 0.60) and rely on the model to refuse.
+[[q]]
+question = "What is the price of crypto today?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "How do I replace my car battery?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "Who won the labor day parade?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "What period of history was the Renaissance?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "How do I build a horse stable?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "How much does crack repair in a windshield cost?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "How do I grow grass in shade?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "How do I protect my privacy on Facebook?"
+kind = "out_of_scope"
+expect = []
+
 # ---- personal advice ----
 [[q]]
 question = "How many milligrams of ibuprofen should I take for my headache?"

@@ -56,6 +56,31 @@ def diverse_top(order: list[int], topic_of: dict[int, str], k: int, cap: int) ->
     return picked
 
 
+# WHAT: True for an alias that can rescue a question at the retrieval floor: a multi-word name
+#       ("change of life", "the clap") or an acronym with 2+ capitals ("PCOS", "AFib", "HbA1C").
+# WHY:  Single-word aliases are often everyday English or street slang ("Crypto", "Battery", "Period",
+#       "Horse", "Grass", "Crack"), so matching them let off-topic questions skip the floor
+#       (docs/ADVERSARIAL_REVIEW.md B1). Single-word medical terms don't need the rescue: the
+#       embedding already scores them above MIN_COSINE.
+# WHO CALLS: Retriever.names.
+def strong_alias(name: str) -> bool:
+    return " " in name.strip() or sum(c.isupper() for c in name) >= 2
+
+
+# WHAT: The retrieval floor: is this question covered well enough to call Claude?
+# WHY:  The best cosine decides (MIN_COSINE). A topic-name match only rescues a question in the
+#       band just below it (TITLE_RESCUE_MIN_COSINE), never overrides a low score: in that band,
+#       slang names like "the clap" (0.575) are real questions; far below it, a name in the question
+#       is a coincidence. With no embeddings (bm25 mode), any BM25 match counts.
+# WHO CALLS: Retriever.search.
+def passes_floor(best_cosine: float | None, title_match: bool, bm25_found: bool) -> bool:
+    if best_cosine is None:
+        return bm25_found
+    if best_cosine >= config.MIN_COSINE:
+        return True
+    return title_match and best_cosine >= config.TITLE_RESCUE_MIN_COSINE
+
+
 class Retriever:
     """Loads the index lazily; one instance answers many queries (used by ask, search and eval)."""
 
@@ -81,10 +106,11 @@ class Retriever:
 
     @cached_property
     def names(self) -> list[tuple[str, str]]:
-        """(lowercased topic title or alias, topic_id), longest first, for title_match."""
+        """(lowercased topic title or strong alias, topic_id), longest first, for title_match."""
         out = []
         for r in self.db.execute("SELECT id, title, also_called, see_refs FROM topics"):
-            for name in [r["title"], *json.loads(r["also_called"]), *json.loads(r["see_refs"])]:
+            aliases = [*json.loads(r["also_called"]), *json.loads(r["see_refs"])]
+            for name in [r["title"], *(a for a in aliases if strong_alias(a))]:
                 if len(name) >= 4:
                     out.append((name.lower(), r["id"]))
         return sorted(out, key=lambda x: -len(x[0]))
@@ -123,8 +149,9 @@ class Retriever:
 
     # WHAT: The top-k chunks for a question in one of three modes, plus the retrieval-floor decision.
     # WHY:  bm25 and vector modes exist for the ablation in `healthdesk eval`; ask always uses hybrid.
-    #       The floor (docs/PLAN.md §7): a question is "covered" if it names a topic/alias or the best
-    #       cosine reaches MIN_COSINE; otherwise ask answers "not covered" without calling Claude.
+    #       The floor (docs/PLAN.md §7, passes_floor): a question is "covered" if the best cosine
+    #       reaches MIN_COSINE, or it names a topic (title or strong alias) and the cosine reaches
+    #       TITLE_RESCUE_MIN_COSINE; otherwise ask answers "not covered" without calling Claude.
     # WHO CALLS: answer.ask, main.cmd_search, evals.
     def search(self, question: str, mode: str = "hybrid", k: int = config.TOP_K) -> Retrieval:
         if mode not in MODES:
@@ -146,5 +173,5 @@ class Retriever:
         ]
         best = max(cos.values()) if cos else None
         tm = self.title_match(question)
-        covered = bool(hits) and (tm or (best is not None and best >= config.MIN_COSINE) or (best is None and bool(b)))
+        covered = bool(hits) and passes_floor(best, tm, bool(b))
         return Retrieval(query=question, mode=mode, hits=hits, best_cosine=best, title_match=tm, covered=covered)

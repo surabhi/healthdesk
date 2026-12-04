@@ -38,6 +38,10 @@ RRF_K = 60  # standard reciprocal rank fusion constant
 # Below this best cosine similarity (and with no strong title match) the question is treated as
 # not covered and Claude is not called. Tuned on evals/gold.toml (see docs/PLAN.md §10).
 MIN_COSINE = 0.60
+# A question that names a topic title or a multi-word/acronym alias is still covered down to this
+# cosine. Slang like "the clap" scores 0.575; off-topic questions with an alias word score 0.46-0.55
+# (docs/ADVERSARIAL_REVIEW.md B1), but only single-word aliases collided, and those no longer match.
+TITLE_RESCUE_MIN_COSINE = 0.50
 
 # Answer
 ANSWER_MODEL = "sonnet"
