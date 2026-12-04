@@ -301,7 +301,7 @@ Built in phases 0–4, one local git commit per phase.
 - **Results (one run):** dev 96% of 458 factual claims supported; held-out 92% of 428 supported, 7% partial, 5 unsupported. Of the 6 claims labelled unsupported (both sets), 4 were real on hand check and 2 were judge errors.
 
 **Safety line and grounding rules (review I3, I2, 2026-12-04):**
-- **Safety line (I3):** `safety.py` detects emergency and crisis questions with regexes before retrieval. A fixed 911 / 988 line then leads the answer on every path: answered, refused by the floor, or Claude down. The model is told not to repeat it, and every "not covered" reply mentions 911.
+- **Safety line (I3):** `safety.py` detects emergency and crisis questions with regexes before retrieval. A fixed 911 / 988 line then leads the answer on every path: answered, refused by the floor, or Claude down. The model is told not to repeat it, and every "not covered" reply mentions 911. Review item 6: in these answers, code also removes uncited urgency or gatekeeping sentences the model adds ("only a health care provider can tell", "don't wait"), and the eval counts them.
 - **Grounding rules (I2):** prompt rule 1 now names the only text allowed without a source (bracketed definitions, meta sentences, the emergency line) and says to keep each fact's scope. The judge has a matching `definition` label, and treats other safety advice as a claim.
 - **Held-out results:** answers 36/37 (eGFR still refused by the floor); faithfulness 97% supported (was 92%), 2 unsupported (was 5).
 - **Caveat:** the safety patterns were written after seeing the 3 held-out emergency questions.

@@ -190,8 +190,9 @@ def answer_eval(gold: list[dict], jobs: int = 1) -> tuple[list[str], list[tuple[
     rows = [
         "## Answers (hybrid + Sonnet)",
         "",
-        "| Question | kind | outcome | cited | invalid ids | uncited claims | links removed | check |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Question | kind | outcome | cited | invalid ids | uncited claims | links removed "
+        "| safety sentences removed | check |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     from healthdesk.answer import OUTCOMES
 
@@ -221,10 +222,13 @@ def answer_eval(gold: list[dict], jobs: int = 1) -> tuple[list[str], list[tuple[
         passed += ok
         rows.append(
             f"| {q['question']} | {q['kind']} | {a.outcome} | {len(a.cited)} | {len(a.invalid_ids)} | "
-            f"{a.uncited_sentences} | {a.links_removed} | {'pass' if ok else '**FAIL**'} |"
+            f"{a.uncited_sentences} | {a.links_removed} | {a.safety_removed} | {'pass' if ok else '**FAIL**'} |"
         )
         full += [f"### {q['question']}", "", a.markdown, "", "---", ""]
     rows += ["", f"**{passed}/{len(gold)} passed the code checks.**", ""]
+    # Review item 6: code removes these, so they no longer reach the judge; this shows how often the model wrote them.
+    n_safety = sum(a.safety_removed for a in results)
+    rows += [f"Uncited urgency/gatekeeping sentences removed from emergency answers: {n_safety}.", ""]
     # How each kind (or category) of question ended: answered, partly answered, or refused, and by what.
     rows += ["**Outcomes**", "", "| group | " + " | ".join(OUTCOMES) + " |", "|---|" + "---|" * len(OUTCOMES)]
     for g, counts in by_group.items():

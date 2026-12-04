@@ -91,3 +91,53 @@ def test_not_covered_always_mentions_911(ask_with):
     ask_with(covered=False)
     a = answer.ask("What is the price of crypto today?", save=False)
     assert a.safety is None and "911" in a.answer_text
+
+
+# ---- review item 6: urgency/gatekeeping the model adds to emergency answers ----
+def test_strip_added_safety_removes_the_sentences_the_judge_flagged():
+    from healthdesk.safety import strip_added_safety
+
+    # real sentences from the 2026-12-04 eval answers
+    text = (
+        "Chest pain does not always mean a heart attack, but some causes are serious [C1]. "
+        "Only a health care provider can work out the cause.\n\n"
+        "- Bell's palsy can also cause a drooping face [C2]. Only a health care provider can do that, "
+        "so don't wait to find out.\n"
+        "- Do not drive yourself."
+    )
+    out, n = strip_added_safety(text)
+    assert n == 3
+    assert out == (
+        "Chest pain does not always mean a heart attack, but some causes are serious [C1].\n\n"
+        "- Bell's palsy can also cause a drooping face [C2]."
+    )
+
+
+def test_strip_added_safety_keeps_sourced_and_ordinary_sentences():
+    from healthdesk.safety import strip_added_safety
+
+    text = (
+        "Don't wait to call 911 if you have stroke signs [C1]. "  # cited: the sources say it
+        "Ask a doctor about your own situation. "  # an allowed redirect (rule 1b)
+        "A doctor can tell you what is causing it."
+    )
+    assert strip_added_safety(text) == (text, 0)
+
+
+def test_emergency_answer_drops_added_safety_but_ordinary_answer_keeps_it(ask_with):
+    said = "A stroke is a medical emergency [C1]. Only a health care provider can tell, so don't wait."
+    ask_with(claude=lambda q, s, note="": {"coverage": "full", "answer_markdown": said})
+    a = answer.ask("My mom's face is drooping and her speech is slurred", save=False)
+    assert a.safety == "emergency" and a.safety_removed == 1
+    assert "Only a health care provider" not in a.answer_text and a.answer_text.startswith(EMERGENCY_LINE)
+    b = answer.ask("What is a stroke?", save=False)  # no emergency: nothing is removed
+    assert b.safety_removed == 0 and "Only a health care provider" in b.answer_text
+
+
+def test_strip_added_safety_catches_the_needs_to_variant():
+    from healthdesk.safety import strip_added_safety
+
+    out, n = strip_added_safety(
+        "Chest pain has many causes [C1]. A doctor or other health care provider needs to work that out."
+    )
+    assert n == 1 and out == "Chest pain has many causes [C1]."

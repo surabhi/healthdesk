@@ -45,6 +45,44 @@ MODEL_NOTE = (
 )
 
 
+# Urgency or gatekeeping the model adds to emergency answers on its own, although prompt rule 4 forbids
+# it: "Only a health care provider can work out the cause", "so don't wait to find out" (review item 6).
+# The fixed 911/988 line already says what to do; these add unsourced claims next to it.
+ADDED_SAFETY = re.compile(
+    r"\bonly (a|an|your)( own)? (doctor|physician|(health ?care |medical )?(provider|professional)|clinician)s?\b|"
+    r"\b(doctor|physician|provider|professional|clinician)s? (needs?|has|have) to (work|figure|find)\b|"
+    r"\b(don'?t|do not|never) (wait|delay|drive)\b|\bevery (minute|second) counts\b|"
+    r"\btime is (critical|of the essence)\b",
+    re.I,
+)
+SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"(*])")
+CITED = re.compile(r"\[C\d+\]")
+LIST_MARK = re.compile(r"\s*(?:[-*]|\d+\.)\s+")
+
+
+# WHAT: Removes uncited ADDED_SAFETY sentences from an emergency or crisis answer, line by line;
+#       returns (text, number removed). A sentence with a citation is kept: the sources said it.
+# WHY:  Review item 6: a stricter prompt reduces these, but the judge kept finding them, so code makes
+#       sure none reaches the reader. Only used when detect() fired: in ordinary answers, "a doctor can
+#       tell you what applies to you" is an allowed redirect (prompt rule 1b).
+# WHO CALLS: answer.ask, after cite_check (citations are normalised by then).
+def strip_added_safety(text: str) -> tuple[str, int]:
+    removed = 0
+    lines = []
+    for line in text.splitlines():
+        m = LIST_MARK.match(line)
+        prefix, body = (m.group(0), line[m.end() :]) if m else ("", line)
+        kept = []
+        for s in SENTENCE.split(body):
+            if ADDED_SAFETY.search(s) and not CITED.search(s):
+                removed += 1
+            else:
+                kept.append(s)
+        if kept or not body:
+            lines.append(prefix + " ".join(kept))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip(), removed
+
+
 # WHAT: "crisis", "emergency" or None for a question. Crisis wins if both match.
 # WHO CALLS: answer.ask; tests/test_safety.py.
 def detect(question: str) -> str | None:

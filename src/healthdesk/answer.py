@@ -14,7 +14,7 @@ from .index import read_meta
 from .provenance import answer_stamp
 from .retrieve import Retriever
 from .run import ClaudeError, call_claude
-from .safety import MODEL_NOTE, banner, detect
+from .safety import MODEL_NOTE, banner, detect, strip_added_safety
 from .schemas import Hit
 
 FOOTER = (
@@ -60,6 +60,7 @@ class AskResult:
     redactions: int = 0  # email addresses removed from the answer (redact_emails); should always be 0
     sources: list[str] = field(default_factory=list)  # the chunk texts sent as [C1], [C2]... (for the judge)
     links_removed: int = 0  # URLs/links the model wrote itself, removed by cite_check (should always be 0)
+    safety_removed: int = 0  # uncited urgency/gatekeeping sentences removed from an emergency answer (item 6)
     outcome: str = "answered"  # one of OUTCOMES
     models: list[str] = field(default_factory=list)  # resolved answer model ids (provenance, review I8)
     safety: str | None = None  # "crisis" / "emergency" when safety.detect fired and the banner was shown
@@ -233,6 +234,9 @@ def ask(question: str, save: bool = False) -> AskResult:
         text = "healthdesk couldn't ground an answer in the MedlinePlus sources it found, so it isn't showing one."
     else:
         text = rep.text
+    safety_removed = 0
+    if kind:  # emergency or crisis: drop urgency/gatekeeping sentences the sources don't give (item 6)
+        text, safety_removed = strip_added_safety(text)
     text = _with_banner(line, text)
     models = out.get("_models", [])
     md = (
@@ -253,6 +257,7 @@ def ask(question: str, save: bool = False) -> AskResult:
         sources=[h.text for h in r.hits],
         safety=kind,
         links_removed=rep.links_removed,
+        safety_removed=safety_removed,
         outcome=outcome,
         models=models,
     )

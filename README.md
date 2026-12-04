@@ -154,7 +154,7 @@ Before the prompt and safety changes (review I2, I3), the held-out score was 92%
 
 What's left after both changes:
 - Mostly small hedge words ("often", "most often").
-- In emergency answers, the model still adds "only a health care provider can tell". The judge flags it as unsupported.
+- In emergency answers, the model used to add "only a health care provider can tell" or "don't wait". The judge flagged these as unsupported. Since review item 6, the prompt names these sentences and code removes any that are left in emergency and crisis answers; the eval counts how many it removes.
 
 In an earlier run, a hand check of the judge's 6 "unsupported" verdicts found 4 real and 2 judge errors. The answers average 3.4–3.9 factual claims without a citation, not counting meta sentences such as "ask your doctor" (63 answers). The judge finds about 94% of those uncited claims supported by the sources anyway. Most are a sentence whose citation sits on the next sentence. Treat the percentages as a judge's estimate from one run, not ground truth.
 
