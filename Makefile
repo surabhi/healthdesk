@@ -44,5 +44,6 @@ eval-answers:    ## retrieval + answer checks, e.g. make eval-answers SET=realis
 eval-faithfulness: ## answers + faithfulness judge, e.g. make eval-faithfulness SET=test (uses Claude)
 	$(BIN)/healthdesk eval --set $(SET) --faithfulness
 
-eval-safety:     ## the 911/988 detector on held-out phrasings (evals/safety.toml; no Claude usage)
-	$(BIN)/python evals/safety_eval.py
+SAFETY_SET ?= safety
+eval-safety:     ## the 911/988 detector on held-out phrasings, e.g. make eval-safety SAFETY_SET=safety2
+	$(BIN)/python evals/safety_eval.py $(SAFETY_SET)

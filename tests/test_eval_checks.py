@@ -91,5 +91,8 @@ def test_safety_set_loads_with_known_labels():
     # structure only: running detect() on the held-out set belongs to `make eval-safety`, not the tests
     from safety_eval import load
 
-    qs = load()
-    assert len(qs) >= 25 and {q["expect"] for q in qs} == {"emergency", "crisis", "none"}
+    for name in ("safety", "safety2"):
+        qs = load(name)
+        assert len(qs) >= 25 and {q["expect"] for q in qs} == {"emergency", "crisis", "none"}
+    a, b = ({q["question"] for q in load(n)} for n in ("safety", "safety2"))
+    assert not a & b

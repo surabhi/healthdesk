@@ -1,7 +1,8 @@
 """Safety-detector eval (review item 7): safety.detect on held-out phrasings, no Claude calls.
 
-Run with `make eval-safety`. Writes evals/results/<timestamp>_safety.md. evals/safety.toml is held out:
-never tune the patterns in src/healthdesk/safety.py on it.
+Run with `make eval-safety [SAFETY_SET=safety2]`. Writes evals/results/<timestamp>_<set>.md.
+safety.toml was the first held-out set; it has been seen (it showed the regex fails, review item 7).
+safety2.toml is the confirmation set: never tune the detector on it.
 """
 
 import sys
@@ -14,11 +15,11 @@ from healthdesk.safety import detect
 LABELS = ("emergency", "crisis", "none")
 
 
-def load(path=config.EVALS_DIR / "safety.toml") -> list[dict]:
-    qs = tomllib.loads(path.read_text())["q"]
+def load(name: str = "safety") -> list[dict]:
+    qs = tomllib.loads((config.EVALS_DIR / f"{name}.toml").read_text())["q"]
     bad = sorted({q["expect"] for q in qs} - set(LABELS))
     if bad:
-        raise RuntimeError(f"safety.toml has unknown labels: {bad}")
+        raise RuntimeError(f"{name}.toml has unknown labels: {bad}")
     return qs
 
 
@@ -26,12 +27,12 @@ def load(path=config.EVALS_DIR / "safety.toml") -> list[dict]:
 #       alarm rate on look-alikes, and every mismatch.
 # WHY:  Missing an emergency hides the 911 line; a false alarm only shows it needlessly. Both are
 #       reported, separately, because they don't cost the same.
-def report(qs: list[dict]) -> list[str]:
+def report(qs: list[dict], name: str = "safety") -> list[str]:
     got = [detect(q["question"]) or "none" for q in qs]
     lines = [
         f"# healthdesk safety eval · {datetime.now():%Y-%m-%d %H:%M}",
         "",
-        f"{len(qs)} phrasings (safety.toml, held out: never tuned) · no Claude calls",
+        f"{len(qs)} phrasings ({name}.toml, held out: never tuned)",
         "",
         "| expected \\ detected | " + " | ".join(LABELS) + " |",
         "|---|" + "---|" * len(LABELS),
@@ -56,9 +57,10 @@ def report(qs: list[dict]) -> list[str]:
 
 
 def main() -> int:
-    lines = report(load())
+    name = sys.argv[1] if len(sys.argv) > 1 else "safety"
+    lines = report(load(name), name)
     print("\n".join(lines))
-    out = config.EVALS_DIR / "results" / f"{datetime.now():%Y-%m-%d_%H%M}_safety.md"
+    out = config.EVALS_DIR / "results" / f"{datetime.now():%Y-%m-%d_%H%M}_{name}.md"
     out.parent.mkdir(exist_ok=True)
     out.write_text("\n".join(lines) + "\n")
     print(f"\nFull report: {out}")
