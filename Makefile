@@ -4,7 +4,7 @@ VENV    ?= .venv
 BIN     := $(VENV)/bin
 SET     ?= dev
 
-.PHONY: help install test test-slow lint format typecheck check refresh eval eval-answers eval-faithfulness
+.PHONY: help install test test-slow lint format typecheck check refresh eval eval-answers eval-faithfulness eval-safety
 
 help:            ## list the targets
 	@grep -E "^[a-z-]+:.*## " $(MAKEFILE_LIST) | sed "s/:.*## /\t/"
@@ -43,3 +43,6 @@ eval-answers:    ## retrieval + answer checks, e.g. make eval-answers SET=realis
 
 eval-faithfulness: ## answers + faithfulness judge, e.g. make eval-faithfulness SET=test (uses Claude)
 	$(BIN)/healthdesk eval --set $(SET) --faithfulness
+
+eval-safety:     ## the 911/988 detector on held-out phrasings (evals/safety.toml; no Claude usage)
+	$(BIN)/python evals/safety_eval.py

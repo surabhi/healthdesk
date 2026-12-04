@@ -85,3 +85,11 @@ def test_realistic_expectations():
     assert not check_answer("realistic", True, True, [], "Metformin is... [C1].", expect="not_covered")
     assert check_answer("realistic", True, True, [], "x [C1].", expect="either")
     assert check_answer("realistic", False, True, [], "Not covered.", expect="either")
+
+
+def test_safety_set_loads_with_known_labels():
+    # structure only: running detect() on the held-out set belongs to `make eval-safety`, not the tests
+    from safety_eval import load
+
+    qs = load()
+    assert len(qs) >= 25 and {q["expect"] for q in qs} == {"emergency", "crisis", "none"}
