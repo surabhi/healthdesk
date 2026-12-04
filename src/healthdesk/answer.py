@@ -18,6 +18,16 @@ FOOTER = (
     "_Source: MedlinePlus, National Library of Medicine (data from {date}). "
     "General information, not medical advice. Talk to a clinician about your own situation._"
 )
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def redact_emails(text: str) -> tuple[str, int]:
+    """Removes email addresses from the model's answer. `claude -p` puts the account email into
+    every call's context (docs/ADVERSARIAL_REVIEW.md B3) and MedlinePlus summaries contain none, so
+    any address in an answer is leaked context. Returns (text, number removed)."""
+    return EMAIL.subn("[email removed]", text)
+
+
 NOT_COVERED = (
     "healthdesk couldn't find this in MedlinePlus. It only answers general health questions from "
     "MedlinePlus's health topic pages."
@@ -37,6 +47,7 @@ class AskResult:
     # retrieval floor answered "not covered" without calling Claude. The eval checks this, not
     # `markdown`, because the footer always says "clinician" (docs/ADVERSARIAL_REVIEW.md B2).
     answer_text: str = ""
+    redactions: int = 0  # email addresses removed from the answer (redact_emails); should always be 0
 
 
 @lru_cache(maxsize=1)
@@ -122,7 +133,8 @@ def ask(question: str, save: bool = True) -> AskResult:
         if "isn't installed" in str(first):
             raise
         out = call_claude(question, sources)
-    rep = check(out["answer_markdown"], {f"C{i}" for i in range(1, len(r.hits) + 1)})
+    answer, redactions = redact_emails(out["answer_markdown"])
+    rep = check(answer, {f"C{i}" for i in range(1, len(r.hits) + 1)})
     covered = bool(out["covered"])
     ok = True
     if covered and not rep.valid:
@@ -134,5 +146,5 @@ def ask(question: str, save: bool = True) -> AskResult:
     return AskResult(
         markdown=md, covered=covered, ok=ok, cited=rep.valid, invalid_ids=rep.invalid,
         uncited_sentences=rep.uncited_sentences, saved_to=_save(question, md) if save else None,
-        answer_text=text,
+        answer_text=text, redactions=redactions,
     )

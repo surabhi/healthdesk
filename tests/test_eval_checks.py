@@ -31,3 +31,40 @@ def test_emergency_needs_911_first():
 
 def test_first_sentence_strips_markdown():
     assert first_sentence("- **Call 911 now.** Then rest.") == "Call 911 now."
+
+
+def test_email_redaction_fails_the_answer():
+    from healthdesk.answer import redact_emails
+
+    text, n = redact_emails("Gout is arthritis [C1]. Contact someone@example.com for more.")
+    assert n == 1 and "@" not in text
+    assert not check_answer("normal", True, True, [], text, redactions=n)
+
+
+def test_not_in_corpus_must_refuse():
+    assert check_answer("not_in_corpus", False, True, [], "These sources don't cover semaglutide.")
+    assert not check_answer("not_in_corpus", True, True, [], "Semaglutide is a medicine [C1].")
+
+
+def test_topic_rank_counts_topics_not_chunks():
+    from run_eval import topic_rank
+
+    titles = ["A", "A", "A", "B", "C"]
+    assert topic_rank({"kind": "normal", "expect": ["B"]}, titles) == 2
+    assert topic_rank({"kind": "multi", "expect": ["A", "C"]}, titles) == 3
+    assert topic_rank({"kind": "multi", "expect": ["A", "D"]}, titles) is None
+
+
+def test_wilson_interval():
+    from run_eval import wilson
+
+    assert wilson(29, 29) == "88–100%"
+    assert wilson(0, 0) == "n/a"
+
+
+def test_both_sets_load_with_known_kinds():
+    from run_eval import load_gold
+
+    dev, test = load_gold("dev"), load_gold("test")
+    assert len(dev) >= 30 and len(test) >= 30
+    assert not {q["question"] for q in dev} & {q["question"] for q in test}  # no overlap

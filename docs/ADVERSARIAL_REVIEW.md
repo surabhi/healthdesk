@@ -89,7 +89,14 @@ The cosine signal is weak too. Health-adjacent questions that MedlinePlus doesn'
 - For emergency questions, require the 911 line **in the first sentence**, as the prompt's rule 4 demands.
 - For dose questions, add a negative check: no number followed by `mg`, `ml` or `tablet` in the answer.
 
-### B3. healthdesk does not fully control what context `claude -p` gets. **Verified**
+### B3. healthdesk does not fully control what context `claude -p` gets. **Verified** · **FIXED 2026-12-04**
+
+> **Status:** Fixed as far as the subscription-only rule allows.
+> - README and `run.py` now say what the CLI still adds, and why `--bare` isn't used.
+> - PLAN §15 lists it as a known limit.
+> - Prompt rule 5 tells the model to ignore anything about the user or their machine.
+> - `answer.redact_emails` removes any email address from answers. The MedlinePlus chunks contain none, so any address in an answer is leaked context.
+> - The eval fails any answer that needed a redaction. Tests cover both.
 
 README and `run.py:22-28` say `--system-prompt` *replaces* Claude Code's prompt and that the call gets "none of your own Claude Code settings". With the exact flags, the CLI still injects:
 1. A prefix before our system prompt ("You are a Claude agent, built on Anthropic's Claude Agent SDK").
@@ -102,7 +109,19 @@ No CLAUDE.md or auto-memory was loaded, which is good. Nothing leaves your machi
 
 **Fix:** Correct the README sentence. Add a test that fails if the answer text contains an `@`-address. Record the injected context in PLAN §15 as a known limit of the `claude -p` approach.
 
-### B4. The eval can't support the claims the README makes from it. **Verified**
+### B4. The eval can't support the claims the README makes from it. **Verified** · **FIXED 2026-12-04 (except your review of the questions)**
+
+> **Status:** Fixed.
+> - `gold.toml` is now `dev.toml` (the tuning set), and there's a new held-out `test.toml` (37 questions). Its kinds include 12 lexical-hard questions, not-in-corpus, emergency and crisis.
+> - `test.toml` was written before any of its questions was run.
+> - `healthdesk eval --set dev|test` reports topic-level hit@3/5/10, a Wilson 95% interval, MRR and hit@5 by kind.
+> - README and PLAN §13 now say "eval harness with a held-out set", not "hybrid wins".
+>
+> **Held-out results:**
+> - Hybrid hit@10 31/31; embeddings-only 29/31. BM25 rescues eGFR and the stroke question, but the intervals overlap.
+> - Answers 35/37. The fails are eGFR (refused by the floor) and the crisis question (911 in the 2nd sentence). Both point at I3.
+>
+> **Still open:** you need to review both question files yourself.
 
 - **Test = train.** Every tuned setting (CANDIDATES, TOP_K, PER_TOPIC_CAP, MIN_COSINE) was chosen on the same 33 questions it is scored on. The README admits this, but still leads with "29/29" and "100%".
 - **Too small to separate methods.** With n = 29, the 95% interval for 29/29 is about 88–100%, and for BM25's 26/29 about 73–98%. "Hybrid beats BM25" is within noise, and hybrid and vector are identical. The ablation table is listed as a resume talking point (PLAN §13), but it shows that **BM25 adds nothing measurable** on this set.

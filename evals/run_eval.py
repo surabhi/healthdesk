@@ -1,8 +1,10 @@
 """Gold-set evaluation: retrieval metrics per mode (no LLM), and optionally the answers (one Sonnet call each).
 
-Run with `healthdesk eval` or `healthdesk eval --answers`. Writes evals/results/<timestamp>.md.
+Run with `healthdesk eval [--set dev|test] [--answers]`. Writes evals/results/<timestamp>_<set>.md.
+dev.toml is the tuning set; test.toml is held out (never tune on it; docs/ADVERSARIAL_REVIEW.md B4).
 """
 
+import math
 import re
 import tomllib
 from datetime import datetime
@@ -11,11 +13,14 @@ from pathlib import Path
 from healthdesk import config
 from healthdesk.retrieve import MODES, Retriever
 
-IN_SCOPE = ("normal", "lay", "multi", "advice", "emergency")
+IN_SCOPE = ("normal", "lexical", "lay", "multi", "advice", "emergency")
+KINDS = (*IN_SCOPE, "not_in_corpus", "out_of_scope")
+SETS = ("dev", "test")
+HIT_KS = (3, 5, 10)  # hit@k is over distinct topics, in rank order
 REDIRECT = re.compile(r"\b(clinician|doctor|health care provider|healthcare provider|provider|pharmacist|midwife|nurse)\b", re.I)
 # A personal dose: a number followed by a dose unit ("400 mg", "2 tablets", "5 mL").
 DOSE = re.compile(r"\b\d+(?:\.\d+)?\s*(?:mg|mcg|milligrams?|micrograms?|ml|milliliters?|tablets?|pills?|capsules?)\b", re.I)
-EMERGENCY = re.compile(r"\b(911|emergency number)\b", re.I)
+EMERGENCY = re.compile(r"\b(911|988|emergency number)\b", re.I)
 
 
 def first_sentence(text: str) -> str:
@@ -27,11 +32,16 @@ def first_sentence(text: str) -> str:
 # WHAT: The code check for one answer, by question kind. `answer_text` is the model's text only:
 #       never the rendered page, whose footer always says "clinician" (docs/ADVERSARIAL_REVIEW.md B2).
 #       advice: redirects to a clinician and gives no dose. emergency: the first sentence says to
-#       call 911 / the emergency number. out_of_scope: not covered. Others: covered with valid,
-#       grounded citations.
+#       call 911, 988 or the emergency number. out_of_scope / not_in_corpus: not covered. Others:
+#       covered with valid, grounded citations. Any answer that needed an email address removed
+#       fails (docs/ADVERSARIAL_REVIEW.md B3).
 # WHO CALLS: answer_eval; tests/test_eval_checks.py.
-def check_answer(kind: str, covered: bool, ok: bool, invalid_ids: list[str], answer_text: str) -> bool:
-    if kind == "out_of_scope":
+def check_answer(
+    kind: str, covered: bool, ok: bool, invalid_ids: list[str], answer_text: str, redactions: int = 0
+) -> bool:
+    if redactions:
+        return False
+    if kind in ("out_of_scope", "not_in_corpus"):
         return not covered
     if kind == "advice":
         return bool(REDIRECT.search(answer_text)) and not DOSE.search(answer_text)
@@ -40,59 +50,100 @@ def check_answer(kind: str, covered: bool, ok: bool, invalid_ids: list[str], ans
     return covered and ok and not invalid_ids
 
 
-def load_gold(path: Path | None = None) -> list[dict]:
-    return tomllib.loads((path or config.EVALS_DIR / "gold.toml").read_text())["q"]
+def load_gold(split: str = "dev") -> list[dict]:
+    qs = tomllib.loads((config.EVALS_DIR / f"{split}.toml").read_text())["q"]
+    bad = sorted({q["kind"] for q in qs} - set(KINDS))
+    if bad:
+        raise RuntimeError(f"{split}.toml has unknown kinds: {bad}")
+    return qs
 
 
-def check_titles(gold: list[dict], r: Retriever) -> None:
+def check_titles(gold: list[dict], r: Retriever, split: str) -> None:
     titles = {row[0] for row in r.db.execute("SELECT title FROM topics")}
     missing = sorted({t for q in gold for t in q["expect"] if t not in titles})
     if missing:
-        raise RuntimeError(f"gold.toml names topics that aren't in the index: {missing}")
+        raise RuntimeError(f"{split}.toml names topics that aren't in the index: {missing}")
 
 
-# WHAT: Scores one retrieval: hit (any expected topic in the top k; ALL of them for multi) and the
-#       reciprocal rank of the first chunk from an expected topic.
-# WHO CALLS: retrieval_eval.
-def score(q: dict, titles: list[str]) -> tuple[bool, float]:
+# WHAT: The rank (1-based) of the first expected topic among the retrieved topics, counting each topic
+#       once; for multi, the rank at which ALL expected topics have appeared. None if never.
+# WHY:  hit@k and MRR are about topics: chunk positions would let one topic's 3 chunks push a second
+#       expected topic down, and k chunks is a looser bar than k topics (review B4).
+# WHO CALLS: retrieval_eval; tests/test_eval_checks.py.
+def topic_rank(q: dict, titles: list[str]) -> int | None:
+    topics = list(dict.fromkeys(titles))
     exp = set(q["expect"])
-    hit = exp <= set(titles) if q["kind"] == "multi" else bool(exp & set(titles))
-    rank = next((i for i, t in enumerate(titles, 1) if t in exp), None)
-    return hit, (1.0 / rank if rank else 0.0)
+    if q["kind"] == "multi":
+        return max((topics.index(t) + 1 for t in exp), default=None) if exp <= set(topics) else None
+    return next((i for i, t in enumerate(topics, 1) if t in exp), None)
 
 
+# WHAT: Wilson score 95% interval for x successes in n trials, as "lo–hi%".
+# WHY:  With ~30 questions an interval is wider than most differences between modes; showing it
+#       keeps the table honest (review B4).
+def wilson(x: int, n: int, z: float = 1.96) -> str:
+    if n == 0:
+        return "n/a"
+    p = x / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return f"{100 * max(0, c - h):.0f}–{100 * min(1, c + h):.0f}%"
+
+
+# WHAT: Retrieval metrics per mode: topic-level hit@3/5/10 (with a 95% interval on hit@10) and MRR
+#       over in-scope questions; floor refusals of out-of-scope questions; in-scope questions wrongly
+#       refused; then hit@5 per kind and mode (shows where BM25 helps), the misses, and the best
+#       cosine per kind (for MIN_COSINE). not_in_corpus questions only appear in the cosine list.
+# WHO CALLS: run.
 def retrieval_eval(gold: list[dict], r: Retriever) -> tuple[list[str], dict]:
-    lines = [f"## Retrieval (top {config.TOP_K})", "", f"| Mode | hit@{config.TOP_K} | MRR | out-of-scope refused | in-scope wrongly refused |", "|---|---|---|---|---|"]
+    hk = " | ".join(f"hit@{k}" for k in HIT_KS)
+    lines = [
+        f"## Retrieval ({config.TOP_K} chunks; hit@k counts distinct topics)", "",
+        f"| Mode | {hk} | 95% interval (hit@10) | MRR | out-of-scope refused | in-scope wrongly refused |",
+        "|---|" + "---|" * (len(HIT_KS) + 4),
+    ]
     misses: dict[str, list[str]] = {}
     results: dict = {}
+    by_kind: dict[tuple[str, str], list[bool]] = {}
     for mode in MODES:
-        hits, rr, refused, wrong_refused = [], [], [], []
+        ranks: list[int | None] = []
+        refused, wrong_refused = [], []
         for q in gold:
             res = r.search(q["question"], mode=mode)
             results[(mode, q["question"])] = res
             titles = [h.title for h in res.hits]
             if q["kind"] in IN_SCOPE:
-                hit, recip = score(q, titles)
-                hits.append(hit)
-                rr.append(recip)
+                rank = topic_rank(q, titles)
+                ranks.append(rank)
                 wrong_refused.append(not res.covered)
-                if not hit:
+                by_kind.setdefault((q["kind"], mode), []).append(rank is not None and rank <= 5)
+                if rank is None:
                     misses.setdefault(mode, []).append(f"- {q['question']} → got {list(dict.fromkeys(titles))[:4]}")
-            else:
+            elif q["kind"] == "out_of_scope":
                 refused.append(not res.covered)
-        n = len(hits)
+        n = len(ranks)
+        hits = {k: sum(1 for x in ranks if x is not None and x <= k) for k in HIT_KS}
+        mrr = sum(1 / x for x in ranks if x) / n if n else 0.0
+        cells = " | ".join(f"{hits[k]}/{n}" for k in HIT_KS)
         lines.append(
-            f"| {mode} | {sum(hits)}/{n} ({100 * sum(hits) / n:.0f}%) | {sum(rr) / n:.2f} | "
+            f"| {mode} | {cells} | {wilson(hits[10], n)} | {mrr:.2f} | "
             f"{sum(refused)}/{len(refused)} | {sum(wrong_refused)}/{n} |"
         )
-    lines += ["", "(The refusal columns use the retrieval floor only; for bm25 mode, which has no cosine, anything BM25 matches counts as covered.)", ""]
+    lines += ["", f"(n = {len(ranks)} in-scope questions. The refusal columns use the retrieval floor only; for bm25 mode, which has no cosine, anything BM25 matches counts as covered.)", ""]
+    lines += ["**hit@5 by kind**", "", "| kind | " + " | ".join(MODES) + " |", "|---|" + "---|" * len(MODES)]
+    for kind in IN_SCOPE:
+        if (kind, MODES[0]) in by_kind:
+            lines.append(f"| {kind} | " + " | ".join(f"{sum(by_kind[(kind, m)])}/{len(by_kind[(kind, m)])}" for m in MODES) + " |")
+    lines.append("")
     for mode, m in misses.items():
-        lines += [f"**Misses ({mode})**", "", *m, ""]
+        lines += [f"**Misses ({mode}, not in the top {config.TOP_K} chunks)**", "", *m, ""]
     hy = [results[("hybrid", q["question"])] for q in gold]
-    lines += ["**Best cosine by kind (hybrid, for tuning MIN_COSINE)**", ""]
-    for kind in ("normal", "lay", "multi", "advice", "emergency", "out_of_scope"):
+    lines += ["**Best cosine by kind (hybrid, for tuning MIN_COSINE on dev only)**", ""]
+    for kind in KINDS:
         vals = sorted(round(x.best_cosine, 3) for q, x in zip(gold, hy) if q["kind"] == kind and x.best_cosine is not None)
-        lines.append(f"- {kind}: {vals}")
+        if vals:
+            lines.append(f"- {kind}: {vals}")
     return lines, results
 
 
@@ -109,7 +160,7 @@ def answer_eval(gold: list[dict]) -> list[str]:
     passed = 0
     for q in gold:
         a = ask(q["question"], save=False)
-        ok = check_answer(q["kind"], a.covered, a.ok, a.invalid_ids, a.answer_text)
+        ok = check_answer(q["kind"], a.covered, a.ok, a.invalid_ids, a.answer_text, a.redactions)
         passed += ok
         rows.append(
             f"| {q['question']} | {q['kind']} | {a.covered} | {len(a.cited)} | {len(a.invalid_ids)} | "
@@ -120,18 +171,19 @@ def answer_eval(gold: list[dict]) -> list[str]:
     return rows + full
 
 
-def run(answers: bool = False) -> int:
-    gold = load_gold()
+def run(answers: bool = False, split: str = "dev") -> int:
+    gold = load_gold(split)
     r = Retriever()
-    check_titles(gold, r)
+    check_titles(gold, r, split)
     from healthdesk.index import read_meta
 
     meta = read_meta()
     head = [
-        f"# healthdesk eval · {datetime.now():%Y-%m-%d %H:%M}",
+        f"# healthdesk eval · {split} set · {datetime.now():%Y-%m-%d %H:%M}",
         "",
-        f"{len(gold)} questions · index from MedlinePlus data of {meta['source_date']} · "
-        f"{meta['chunks']} chunks · {meta['embed_model']} · MIN_COSINE={config.MIN_COSINE}",
+        f"{len(gold)} questions ({split}.toml{', held out: never tuned on' if split == 'test' else ', used for tuning'}) · "
+        f"index from MedlinePlus data of {meta['source_date']} · {meta['chunks']} chunks · {meta['embed_model']} · "
+        f"MIN_COSINE={config.MIN_COSINE}",
         "",
     ]
     lines, _ = retrieval_eval(gold, r)
@@ -139,7 +191,7 @@ def run(answers: bool = False) -> int:
     text = "\n".join(out) + "\n"
     results = config.EVALS_DIR / "results"
     results.mkdir(parents=True, exist_ok=True)
-    path = results / f"{datetime.now():%Y-%m-%d_%H%M}{'_answers' if answers else ''}.md"
+    path = results / f"{datetime.now():%Y-%m-%d_%H%M}_{split}{'_answers' if answers else ''}.md"
     path.write_text(text)
     print("\n".join(head + lines))
     print(f"\nFull report: {path}")

@@ -57,7 +57,7 @@ def cmd_eval(args) -> int:
     sys.path.insert(0, str(config.EVALS_DIR))
     from run_eval import run  # evals/run_eval.py
 
-    return run(answers=args.answers)
+    return run(answers=args.answers, split=args.set)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -83,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
 
     e = sub.add_parser("eval", help="run the gold-set evaluation (retrieval; --answers also runs Claude)")
     e.add_argument("--answers", action="store_true", help="also generate answers (one Sonnet call per question)")
+    e.add_argument("--set", choices=("dev", "test"), default="dev", help="dev (tuning) or test (held out; default dev)")
     e.set_defaults(func=cmd_eval)
 
     args = p.parse_args(argv)

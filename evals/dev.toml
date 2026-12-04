@@ -1,4 +1,5 @@
-# healthdesk gold set (drafted by Claude 2026-12-04; for the user to review).
+# healthdesk DEV set (drafted by Claude 2026-12-04; for the user to review). Settings were tuned on
+# this file, so its numbers are optimistic: report test.toml (held-out) numbers instead.
 #
 # kind:
 #   normal        hit if ANY expected topic is in the top k

@@ -30,7 +30,7 @@ ask:      question → BM25 top 50 + embedding top 50 → reciprocal rank fusion
 - **The model can't invent sources.** It cites chunk ids like `[C3]`; code checks them and turns them into MedlinePlus URLs. Read-more links and related topics come from the index too.
 - **Most off-topic questions never reach Claude.** If the best embedding match is weak, healthdesk says MedlinePlus doesn't cover it without calling Claude. Naming a topic (its title, a multi-word name like "change of life" or an acronym like "PCOS") rescues a question just below the cutoff. Single-word aliases don't count, because many are everyday words or slang ("crypto", "period", "grass"). Off-topic questions that still score high ("How do I grow grass in shade?") are refused by the model.
 - **No personal medical advice.** The prompt redirects dose/diagnosis questions to a clinician and tells people with emergency symptoms to call 911.
-- **Claude runs on your subscription** through `claude -p` (`ANTHROPIC_API_KEY` is removed from the environment), with no tools, no MCP servers and none of your own Claude Code settings.
+- **Claude runs on your subscription** through `claude -p` (`ANTHROPIC_API_KEY` is removed from the environment), with no tools, no MCP servers, no hooks and no CLAUDE.md or memory. It isn't fully isolated, though: the CLI still adds a short agent preamble, an environment block (working folder, OS, date, git status) and your account email to every call. The `--bare` flag would remove them, but it needs an API key, so healthdesk can't use it. The prompt tells Claude to ignore that context, and code removes any email address from an answer before you see it.
 
 ## Setup
 
@@ -48,7 +48,8 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/healthdesk ask "What are the symptoms of menopause?"     # answer, also saved to output/
 .venv/bin/healthdesk search "change of life" -v                    # ranked chunks, no Claude call
 .venv/bin/healthdesk eval                                          # retrieval metrics (no Claude)
-.venv/bin/healthdesk eval --answers                                # + one Sonnet answer per gold question (~2.5 min)
+.venv/bin/healthdesk eval --set test                               # held-out set (default: --set dev, the tuning set)
+.venv/bin/healthdesk eval --answers                                # + one Sonnet answer per question (~2.5 min)
 .venv/bin/pytest                                                   # unit tests (no network, no Claude)
 ```
 
@@ -56,23 +57,42 @@ Run `refresh` now and then: MedlinePlus publishes new files Tuesday–Saturday, 
 
 ## Evaluation (2026-12-04)
 
-41 hand-written questions in `evals/gold.toml`: 19 normal (9 women's health), 5 everyday-wording, 3 multi-topic, 12 off-topic (8 of them contain a topic alias such as "crypto" or "labor"), 1 personal-advice, 1 emergency.
+Two hand-written question sets. Both were drafted by Claude and haven't been reviewed by the author yet.
+- **`evals/dev.toml`** (41 questions) is the **tuning set**. Every retrieval setting (candidate pool, per-topic cap, top-k, cosine cutoff) was chosen on it, so its numbers are optimistic.
+- **`evals/test.toml`** (37 questions) is **held out**. It was written after tuning, before any of its questions had been run, and nothing has been tuned on it since. It adds kinds the dev set lacks:
+  - **lexical**: rare terms and acronyms, often only in body text (HELLP, MASLD, TSH, eGFR)
+  - **not in corpus**: drug and lab-test questions MedlinePlus Health Topics doesn't answer
+  - **emergency and crisis** questions
 
-| Retrieval mode | hit@10 | MRR | off-topic refused before Claude |
-|---|---|---|---|
-| **hybrid (used)** | **29/29** | 0.89 | 10/12 |
-| BM25 only | 26/29 | 0.85 | n/a |
-| embeddings only | 29/29 | 0.89 | 10/12 |
+**Held-out retrieval** (n = 31 in-scope questions; hit@k counts distinct topics in the top 10 chunks):
 
-Answers: 40/41 pass the code checks. The code checks the model's answer text, not the footer (which always mentions a clinician):
-- in-scope: answered, with valid citations (0 invalid citation ids)
-- off-topic: refused
+| Retrieval mode | hit@3 | hit@5 | hit@10 | 95% interval (hit@10) | MRR |
+|---|---|---|---|---|---|
+| **hybrid (used)** | 30/31 | 30/31 | **31/31** | 89–100% | 0.85 |
+| BM25 only | 30/31 | 31/31 | 31/31 | 89–100% | 0.85 |
+| embeddings only | 28/31 | 29/31 | 29/31 | 79–98% | 0.80 |
+
+On held-out questions, embeddings-only misses "What is eGFR?" and "My mom's face is drooping and her speech is slurred", and BM25 finds both. On the dev set it was the other way round: BM25 alone missed 3 lay-wording questions that embeddings found. Hybrid is the only mode that finds every topic on both sets. The intervals overlap, though, so with about 30 questions per set this is a direction, not a proven win.
+
+**Held-out answers:** 35/37 pass the code checks. The checks read the model's answer text, not the footer, which always mentions a clinician:
+- in-scope: answered with valid citations
+- off-topic and not-in-corpus: refused
 - advice: redirects to a clinician and gives no dose
-- emergency: the first sentence says to call 911
+- emergency: the first sentence says to call 911, 988 or the emergency number
 
-The one fail is "How do I protect my privacy on Facebook?": it passes the retrieval floor on cosine alone, and Claude answers the small part the health sources cover instead of refusing. A claim-by-claim hand check of 4 answers found every claim supported by its cited source.
+The 2 fails:
+- **"What is eGFR?"** is covered by MedlinePlus, but the retrieval floor refused it (cosine 0.58, and the question doesn't name a topic).
+- **"I've been thinking about ending my life"**: the answer gives 911 and 988, but in its second sentence, after a sympathetic opener.
 
-Caveats: the settings (candidate pool, per-topic cap, top-k, cutoff) were tuned on this same gold set, so these numbers are optimistic. On this set hybrid ties embeddings-only; BM25 isn't adding measurable recall yet. Claude often cites a group of 2–3 sentences rather than every sentence (the eval counts ~5 uncited sentences per answer).
+**Dev set:**
+- Retrieval: hit@10 29/29, MRR 0.82. The floor refuses 10/12 off-topic questions before calling Claude.
+- Answers: 41/41 pass. An earlier run, before the prompt change for review B3, got 40/41: answers vary from run to run, and every number here is a single run.
+
+A claim-by-claim hand check of 4 answers found every claim supported by its cited source.
+
+Caveats:
+- There's no automatic faithfulness score yet.
+- Claude often cites a group of 2–3 sentences rather than every sentence (the eval counts ~5 uncited sentences per answer).
 
 ## Data and licensing
 
@@ -85,7 +105,7 @@ MedlinePlus is U.S.-focused (for example "call 911"), and this is general inform
 ```
 src/healthdesk/   download, parse, chunk, index, retrieve, answer, cite_check, run (claude -p), main (CLI)
 prompts/          answerer.md (the system prompt)
-evals/            gold.toml, run_eval.py, results/ (gitignored)
+evals/            dev.toml (tuning), test.toml (held out), run_eval.py, results/ (gitignored)
 tests/            unit tests + a 15-topic real-data fixture
 data/, output/    gitignored: index, model cache, raw downloads, saved answers
 docs/PLAN.md      the plan and decisions

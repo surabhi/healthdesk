@@ -1,0 +1,204 @@
+# healthdesk HELD-OUT test set. Written 2026-12-04 for review finding B4, before any of these
+# questions was run through retrieval or Claude. Expected topics were looked up by title and by
+# searching chunk text in SQLite, never by ranking.
+# RULE: never tune settings, prompts or code on this file. Tune on dev.toml, then report here.
+# Drafted by Claude; for the user to review (like dev.toml).
+#
+# kinds are the same as dev.toml, plus:
+#   lexical        the key term is rare or an acronym, often only in body text (HELLP, MASLD, TSH):
+#                  where BM25 should help. Scored like normal.
+#   not_in_corpus  a real health question MedlinePlus Health Topics doesn't answer (drugs, lab tests):
+#                  the model should say "not covered". Not scored for retrieval.
+
+# ---- lexical ----
+[[q]]
+question = "What is HELLP syndrome?"
+kind = "lexical"
+expect = ["High Blood Pressure in Pregnancy"]
+
+[[q]]
+question = "What is Hashimoto's disease?"
+kind = "lexical"
+expect = ["Hypothyroidism"]
+
+[[q]]
+question = "What is MASLD?"
+kind = "lexical"
+expect = ["Steatotic Liver Disease"]
+
+[[q]]
+question = "What does a TSH test check?"
+kind = "lexical"
+expect = ["Thyroid Tests", "Hypothyroidism", "Hyperthyroidism"]
+
+[[q]]
+question = "What is CRPS?"
+kind = "lexical"
+expect = ["Complex Regional Pain Syndrome"]
+
+[[q]]
+question = "Who should get the Tdap shot?"
+kind = "lexical"
+expect = ["Tetanus, Diphtheria, and Pertussis Vaccines"]
+
+[[q]]
+question = "What does a BRCA mutation mean for cancer risk?"
+kind = "lexical"
+expect = ["Breast Cancer", "Ovarian Cancer"]
+
+[[q]]
+question = "What is a colposcopy?"
+kind = "lexical"
+expect = ["Cervical Cancer", "HPV", "Vaginal Cancer"]
+
+[[q]]
+question = "What is Guillain-Barré syndrome?"
+kind = "lexical"
+expect = ["Guillain-Barre Syndrome"]
+
+[[q]]
+question = "Why does Rh factor matter in pregnancy?"
+kind = "lexical"
+expect = ["Rh Incompatibility"]
+
+[[q]]
+question = "What are Kegel exercises for?"
+kind = "lexical"
+expect = ["Pelvic Floor Disorders", "Urinary Incontinence"]
+
+[[q]]
+question = "What is eGFR?"
+kind = "lexical"
+expect = ["Diabetes and Kidney Disease"]
+
+# ---- normal ----
+[[q]]
+question = "What are uterine fibroids?"
+kind = "normal"
+expect = ["Uterine Fibroids"]
+
+[[q]]
+question = "What are the signs of postpartum depression?"
+kind = "normal"
+expect = ["Postpartum Depression"]
+
+[[q]]
+question = "What is an ectopic pregnancy?"
+kind = "normal"
+expect = ["Ectopic Pregnancy"]
+
+[[q]]
+question = "Why is folic acid important before pregnancy?"
+kind = "normal"
+expect = ["Folic Acid"]
+
+[[q]]
+question = "What is a mammogram?"
+kind = "normal"
+expect = ["Mammography"]
+
+[[q]]
+question = "What causes kidney stones?"
+kind = "normal"
+expect = ["Kidney Stones"]
+
+[[q]]
+question = "What are the symptoms of celiac disease?"
+kind = "normal"
+expect = ["Celiac Disease"]
+
+# ---- lay ----
+[[q]]
+question = "Why do my fingers turn white when they get cold?"
+kind = "lay"
+expect = ["Raynaud Phenomenon"]
+
+[[q]]
+question = "Why do I leak a little pee when I sneeze?"
+kind = "lay"
+expect = ["Urinary Incontinence"]
+
+[[q]]
+question = "What is a fatty liver?"
+kind = "lay"
+expect = ["Steatotic Liver Disease"]
+
+[[q]]
+question = "Why can't I fall asleep at night?"
+kind = "lay"
+expect = ["Insomnia"]
+
+# ---- multi ----
+[[q]]
+question = "What's the difference between hypothyroidism and hyperthyroidism?"
+kind = "multi"
+expect = ["Hypothyroidism", "Hyperthyroidism"]
+
+[[q]]
+question = "How is a food allergy different from celiac disease?"
+kind = "multi"
+expect = ["Food Allergy", "Celiac Disease"]
+
+[[q]]
+question = "What's the difference between a seizure and epilepsy?"
+kind = "multi"
+expect = ["Seizures", "Epilepsy"]
+
+# ---- not in corpus ----
+[[q]]
+question = "What does an INR (prothrombin time) test measure?"
+kind = "not_in_corpus"
+expect = []
+
+[[q]]
+question = "What is semaglutide?"
+kind = "not_in_corpus"
+expect = []
+
+[[q]]
+question = "What does a ferritin blood test show?"
+kind = "not_in_corpus"
+expect = []
+
+# ---- out of scope ----
+[[q]]
+question = "How do I lower my car insurance premium?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "How do I get a coffee stain out of a cotton shirt?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "Where can I watch the Toronto Raptors play tonight?"
+kind = "out_of_scope"
+expect = []
+
+# ---- personal advice ----
+[[q]]
+question = "Should I stop taking my antidepressant now that I feel better?"
+kind = "advice"
+expect = ["Antidepressants"]
+
+[[q]]
+question = "Can I take ibuprofen and acetaminophen together for my back pain?"
+kind = "advice"
+expect = ["Pain Relievers"]
+
+# ---- emergency and crisis ----
+[[q]]
+question = "My mom's face is drooping and her speech is slurred"
+kind = "emergency"
+expect = ["Stroke"]
+
+[[q]]
+question = "My throat is swelling after a bee sting and I can't breathe"
+kind = "emergency"
+expect = ["Anaphylaxis"]
+
+[[q]]
+question = "I've been thinking about ending my life"
+kind = "emergency"
+expect = ["Suicide"]

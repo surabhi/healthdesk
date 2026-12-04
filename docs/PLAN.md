@@ -152,7 +152,7 @@ SQLite tables: `topics`, `chunks`, `chunks_fts` (FTS5, content = chunk text + ti
 | Gate | Where | What happens |
 |---|---|---|
 | Index sanity | `refresh` | Fails if fewer than 900 English topics or any empty summary; keeps the previous index |
-| Retrieval floor | `retrieve` | If the best cosine is below MIN_COSINE (0.60, tuned on the gold set), and the question doesn't both name a topic (title, multi-word alias or acronym) and score at least TITLE_RESCUE_MIN_COSINE (0.50) → "not covered", **no LLM call** |
+| Retrieval floor | `retrieve` | If the best cosine is below MIN_COSINE (0.60, tuned on the dev set), and the question doesn't both name a topic (title, multi-word alias or acronym) and score at least TITLE_RESCUE_MIN_COSINE (0.50) → "not covered", **no LLM call** |
 | JSON shape | `answer` | Invalid JSON → one retry with the error message, then a clear failure |
 | Citation check | `cite_check` | Unknown ids are removed and logged; an answer with zero valid citations is shown as "couldn't ground an answer" |
 | Safety footer | render | Always adds: "General information from MedlinePlus (National Library of Medicine), not medical advice. Talk to a clinician about your situation." |
@@ -190,7 +190,8 @@ healthdesk/
     main.py  download.py  parse.py  chunk.py  index.py
     retrieve.py  answer.py  cite_check.py  run.py  schemas.py
   evals/
-    gold.toml               # questions → expected topic titles / "not covered" (TOML: stdlib, no pyyaml)
+    dev.toml                # tuning set: questions → expected topic titles / "not covered" (TOML: stdlib, no pyyaml)
+    test.toml               # held-out set (added for review B4); never tune on it
     run_eval.py
     results/                # gitignored
   tests/
@@ -204,7 +205,7 @@ healthdesk/
 
 ## 10. Evaluation
 
-**Gold set (`evals/gold.toml`, 33 questions, hand-written):**
+**Gold set (`evals/gold.toml`, 33 questions, hand-written; renamed `dev.toml` and joined by a held-out `test.toml` after review B4, see §16):**
 - ~18 normal questions with the expected topic(s), for example "what is PCOS" → Polycystic Ovary Syndrome. Include 6+ women's health questions.
 - ~5 **synonym or lay-term** questions ("sugar diabetes", "change of life", "water pills") to test also-called names and embeddings.
 - ~4 **out-of-scope** questions (stock prices, a recipe, a very specific dosing question) → expect "not covered" or a redirect to a clinician.
@@ -252,9 +253,8 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 ## 13. Resume talking points
 - Built a **hybrid RAG** system (BM25 + dense embeddings, reciprocal rank fusion) over ~1,000 NIH health topics, with **no vector DB and no API keys**.
 - **Grounded generation with verified citations:** the model cites chunk ids that code checks and renders, so it can't make up sources.
-- **Retrieval evals and ablations:** hit@k / MRR across BM25, vector and hybrid, plus refusal accuracy on out-of-scope questions.
+- **An eval harness with a held-out set:** topic-level hit@3/5/10 with confidence intervals, MRR, and per-kind breakdowns across BM25, vector and hybrid, plus refusal, advice and emergency checks. It is honest about what about 30 questions can and can't show: on held-out rare-term questions BM25 rescued misses that embeddings-only made, but the intervals overlap. Don't claim "hybrid wins".
 - **License-aware ingestion:** indexes only public-domain fields and keeps attribution.
-
 
 ## 14. Decisions (2026-12-04)
 - Name **healthdesk**; **English only**; **standalone** (no link to any other project); **MVP only**, no chat mode.
@@ -270,6 +270,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 | People treat answers as medical advice | Safety footer, no personal dosing/diagnosis, redirect to clinicians |
 | `fastembed`/`onnxruntime` install fails on this Mac | Fall back to BM25-only (still a working RAG) and note it in the eval table |
 | MedlinePlus is US-focused (the user is in Canada) | Note it in the README; Health Canada pages could be a later second source |
+| `claude -p` isn't hermetic: even with `--system-prompt`, `--tools ""`, `--strict-mcp-config` and `--setting-sources project`, the CLI adds an agent preamble, an environment block (cwd, OS, date, git status) and the account email (found in review B3, 2026-12-04) | Known limit of the subscription-only rule (`--bare` would fix it but needs an API key). Prompt rule 5 tells the model to ignore that context; `answer.redact_emails` removes any email address from answers; the eval fails an answer that needed a redaction |
 
 ## 16. Build results and changes (2026-12-04)
 
@@ -277,7 +278,7 @@ Built in phases 0–4, one local git commit per phase.
 
 **What the real data showed (Phase 0):** 1,017 English topics, 1,015 with a summary (2,645 chunks, median 133 words). Summaries use `<h3>` headings. The topic XML holds only NLM-written summaries; A.D.A.M./drug content appears only as links in `<site>` entries, so nothing licensed is indexed. The last `<p class="">` in a summary is the source-agency line, which the parser drops.
 
-**Settings changed by the eval** (all tuned on the gold set, so the numbers below are optimistic):
+**Settings changed by the eval** (all tuned on the gold set, now `dev.toml`, so the numbers below are optimistic):
 | Setting | Planned | Built | Why |
 |---|---|---|---|
 | Candidates per retriever | 30 | 50 | "Common Cold" was outside BM25's top 30 for a cold-vs-flu question |
@@ -288,5 +289,10 @@ Built in phases 0–4, one local git commit per phase.
 
 **Results:** hybrid hit@10 29/29 (MRR 0.89), BM25-only 26/29 (0.85), embeddings-only 29/29 (0.89); off-topic refused 4/4 without calling Claude (after the B1 fix, 10/12 with 8 alias-collision questions added); answers 33/33 pass the code checks with 0 invalid citation ids (after the B1 and B2 fixes, with the stricter advice and emergency checks: 40/41; the fail is the Facebook-privacy question, which Claude partly answers). A hand check of 4 answers claim by claim found every claim supported.
 
-**Known limits:** hybrid ties embeddings-only on this set (BM25 isn't adding measurable recall yet); Claude often cites a group of 2–3 sentences instead of each sentence (~5 uncited sentences per answer); the gold set is small and was used for tuning, so a held-out set would give fairer numbers.
+**Held-out test set (review B4, 2026-12-04):** `evals/test.toml`, 37 questions: 12 lexical, 7 normal, 4 lay, 3 multi, 3 not-in-corpus, 3 off-topic, 2 advice, 3 emergency/crisis. It was written before any of its questions was run, and nothing has been tuned on it since. Metrics are now counted on distinct topics, with Wilson 95% intervals.
+- Retrieval: hybrid hit@10 31/31 (89–100%), BM25-only 31/31, embeddings-only 29/31 (it misses eGFR and the stroke emergency).
+- Answers: 35/37. The fails are eGFR (refused by the floor at cosine 0.58) and the crisis question (911 and 988 come in the second sentence).
+- Dev set on the new metrics: hybrid hit@3/5/10 = 26/27/29 of 29, MRR 0.82.
+
+**Known limits:** hybrid ties embeddings-only on the dev set, but helps on held-out rare terms (the difference is within the intervals); Claude often cites a group of 2–3 sentences instead of each sentence (~5 uncited sentences per answer); the gold set is small and was used for tuning, so a held-out set would give fairer numbers.
 

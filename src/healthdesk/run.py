@@ -23,8 +23,10 @@ ANSWER_SCHEMA = {
 # WHY:  --tools "" gives the model no tools at all: it can only read what we send (the retrieved
 #       sources), which is the point of grounded generation. --strict-mcp-config with no --mcp-config
 #       loads no MCP servers; --setting-sources project stops the user's own settings, hooks and
-#       CLAUDE.md from changing the answer; --system-prompt replaces Claude Code's default prompt with
-#       prompts/answerer.md; --json-schema makes the reply machine-checkable; --max-budget-usd caps one
+#       CLAUDE.md from changing the answer; --system-prompt replaces most of Claude Code's default
+#       prompt with prompts/answerer.md. NOT fully hermetic: the CLI still adds an agent preamble, an
+#       environment block (cwd, OS, date, git) and the account email (docs/ADVERSARIAL_REVIEW.md B3);
+#       --bare would drop them but needs ANTHROPIC_API_KEY, which the subscription rule forbids; --json-schema makes the reply machine-checkable; --max-budget-usd caps one
 #       call; --no-session-persistence keeps these one-off sessions out of the session history.
 # WHO CALLS: call_claude.
 def build_command(question: str, model: str = config.ANSWER_MODEL) -> list[str]:

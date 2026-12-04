@@ -36,7 +36,7 @@ TOP_K = 10  # chunks sent to the model (8 with a per-topic cap of 3 dropped "Com
 PER_TOPIC_CAP = 3  # first pass: at most this many chunks per topic (2 dropped the PMS treatment section; see eval)
 RRF_K = 60  # standard reciprocal rank fusion constant
 # Below this best cosine similarity (and with no strong title match) the question is treated as
-# not covered and Claude is not called. Tuned on evals/gold.toml (see docs/PLAN.md §10).
+# not covered and Claude is not called. Tuned on evals/dev.toml (see docs/PLAN.md §10).
 MIN_COSINE = 0.60
 # A question that names a topic title or a multi-word/acronym alias is still covered down to this
 # cosine. Slang like "the clap" scores 0.575; off-topic questions with an alias word score 0.46-0.55
