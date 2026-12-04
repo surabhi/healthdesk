@@ -1,0 +1,70 @@
+"""The one place healthdesk calls Claude: a headless `claude -p` session with no tools."""
+
+import json
+import os
+import shutil
+import subprocess
+
+from . import config
+
+ANSWER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "covered": {"type": "boolean"},
+        "answer_markdown": {"type": "string"},
+        "cited": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["covered", "answer_markdown", "cited"],
+    "additionalProperties": False,
+}
+
+
+# WHAT: The `claude -p` command line for one answer.
+# WHY:  --tools "" gives the model no tools at all: it can only read what we send (the retrieved
+#       sources), which is the point of grounded generation. --strict-mcp-config with no --mcp-config
+#       loads no MCP servers; --setting-sources project stops the user's own settings, hooks and
+#       CLAUDE.md from changing the answer; --system-prompt replaces Claude Code's default prompt with
+#       prompts/answerer.md; --json-schema makes the reply machine-checkable; --max-budget-usd caps one
+#       call; --no-session-persistence keeps these one-off sessions out of the session history.
+# WHO CALLS: call_claude.
+def build_command(question: str, model: str = config.ANSWER_MODEL) -> list[str]:
+    system = (config.PROMPTS_DIR / "answerer.md").read_text()
+    return [
+        "claude", "-p", f"Question: {question}\n\nAnswer it using only the sources on stdin.",
+        "--model", model,
+        "--system-prompt", system,
+        "--tools", "",
+        "--strict-mcp-config",
+        "--setting-sources", "project",
+        "--permission-mode", "dontAsk",
+        "--no-session-persistence",
+        "--output-format", "json",
+        "--json-schema", json.dumps(ANSWER_SCHEMA),
+        "--max-budget-usd", config.MAX_BUDGET_USD,
+    ]
+
+
+# WHAT: Runs the command with the sources on stdin and returns the structured output dict.
+# WHY:  ANTHROPIC_API_KEY is removed from the environment so the CLI uses the user's Claude
+#       subscription login, never API billing (a project-wide rule). Raises RuntimeError with a short
+#       reason on any failure, which main prints without a traceback.
+# WHO CALLS: answer.ask.
+def call_claude(question: str, sources: str, model: str = config.ANSWER_MODEL) -> dict:
+    if not shutil.which("claude"):
+        raise RuntimeError("The `claude` command isn't installed or isn't on PATH.")
+    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
+    try:
+        proc = subprocess.run(
+            build_command(question, model), input=sources, capture_output=True, text=True,
+            env=env, cwd=config.ROOT, timeout=config.CLAUDE_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"Claude didn't answer within {config.CLAUDE_TIMEOUT_S}s.") from None
+    try:
+        out = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        msg = (proc.stderr or proc.stdout).strip()[:300]
+        raise RuntimeError(f"claude -p failed (exit {proc.returncode}): {msg}") from None
+    if out.get("is_error") or out.get("subtype") != "success" or "structured_output" not in out:
+        raise RuntimeError(f"claude -p didn't return an answer: {out.get('subtype')} {str(out.get('result', ''))[:200]}")
+    return out["structured_output"]
