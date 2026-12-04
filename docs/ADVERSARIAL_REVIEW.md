@@ -1,6 +1,50 @@
 # healthdesk · Adversarial Review
 
-_2026-12-04 · Reviewer: Claude (acting as principal AI engineer) · Code at commit `6e04265` (Phase 4) · Doc only: no code was changed_
+_2026-12-04 · Reviewer: Claude (acting as principal AI engineer) · Reviewed at commit `6e04265` (Phase 4) · **Status updated 2026-12-04 at commit `b0f21a5`**, after the fixes_
+
+> ## Status at `b0f21a5`
+>
+> | Severity | Fixed | Open |
+> |---|---|---|
+> | **B** (blocking) | **4 / 4** | 0 |
+> | **I** (important) | **10 / 10** | 0 (B4's question review is still yours: What's left, item 1) |
+> | **O** (polish) | 1 / 14 (O9), 1 partly (O12) | 12 |
+>
+> Fix commits: `132fa14` (review + B1), `9ed0910` (B2), `41640c5` (B3, B4), `9381a66` (I1), `c89dc35` (I3, I2), `b7baff9` (I4, I5), `407bb2a` (I6, I7), `b0f21a5` (I8–I10). Each finding below has a **Status** note saying what changed.
+>
+> **What's left:** see the next section.
+
+---
+
+## ⚠️ What's left
+
+### Before the repo goes public
+
+1. **Review the three question sets yourself.** Claude drafted `evals/dev.toml`, `evals/test.toml` and `evals/realistic.toml`. Until you check the questions and their expected topics, the eval isn't independent of the system it measures. This is the biggest remaining credibility gap.
+2. **Rerun every eval once, at the final commit, and refresh the README numbers.** The README's results come from several runs made at different stages of the fixes, with different prompt hashes. For example, the faithfulness numbers predate I6's prompt change. Run `eval --set dev|test --faithfulness` and `eval --set realistic --answers` once, after the last change. The new provenance table (I8) will then show one model, one prompt hash and one index for every number.
+3. **Remove the old author email from git.** The tag `backup/pre-noreply-rewrite` and `refs/original/` still hold the commits made under your personal email. Delete both and run `git gc` before pushing.
+4. **O13: ruff, mypy, CI and a Makefile**, matching recall-watchdog. A reviewer comparing your two repos will notice the gap.
+
+### Quality problems the fixes revealed
+
+5. **"What is eGFR?" is still refused by the retrieval floor** (held-out fail: cosine 0.58, and no topic name in the question). One idea: let an exact BM25 match on a rare term rescue a question near the cutoff. Tune it on dev only, then confirm it on new held-out questions; `test.toml` has now been seen.
+6. **Emergency answers still sometimes add "only a health care provider can tell" or "don't wait"**, which the prompt now forbids. The judge flags it. Options: a stricter prompt example, or a code check that drops such sentences after the safety line.
+7. **The safety detector hasn't been tested on unseen wording.** Its patterns were written after seeing the 4 emergency and crisis questions they pass. Ideally you'd write 15–20 fresh phrasings, plus look-alike questions that shouldn't trigger it, and measure both.
+8. **The judge needs more checking.** Its rubric ("safety advice isn't meta") changed after its first calibration miss, so 14/14 isn't independent. In the hand check, 2 of its 6 "unsupported" verdicts were wrong. Add 10+ real claims to `judge_calibration.toml`, and hand-check a sample of claims it marked *supported*, not only the flagged ones.
+9. **Every number is from one run.** Answers vary between runs (the Facebook-privacy question flipped). Run the answer evals 3 times and report the range.
+
+### Smaller hardening (the O table below)
+
+10. O1 (catch network and DB errors), O2 (`refresh --file` with a bad name), O3 (don't retry timeouts), O4 (a thread-safe Retriever, for a faster eval), O5 (fail refresh on a sudden topic drop), O6 (parser drops), O7 (normal, non-editable installs), O8 (close the zip), O10 (unused `Answer` model), O11 (long titles), O12 (vector-path and download-fallback tests), O14 (typos).
+
+### Accepted limits (documented, not planned)
+
+- **B3:** `claude -p` adds an agent preamble, environment info and your account email to every call. Removing them needs `--bare`, which needs an API key, and the subscription-only rule forbids that. Mitigated by the prompt rule, email redaction, and the eval check.
+- **I7:** no medicines or most lab results, and U.S. guidance. MedlinePlus Genetics or NLM drug labels could be added as second sources later.
+- **I9:** the two index files aren't replaced in one atomic step. A crash in between is now detected and asks for a refresh, rather than mis-ranking.
+
+---
+
 
 **Scope.** Every file in `src/`, `prompts/`, `evals/`, `tests/`, the README and `docs/PLAN.md`. Nothing was treated as fixed, including the scope decisions.
 
@@ -18,6 +62,8 @@ Each finding is marked **Verified** (reproduced) or **Reasoned** (read from the 
 ---
 
 ## Verdict
+
+_The original verdict at `6e04265`, kept as written. For the current state, see the status box at the top._
 
 The core design is sound and better than most portfolio RAG projects:
 - Retrieval is deterministic and evaluated separately from generation.
@@ -319,22 +365,24 @@ Also, MedlinePlus is U.S. guidance. For example, the answer to "How often should
 
 ## O: Other (hardening and polish)
 
-| ID | Where | Finding | Fix |
-|---|---|---|---|
-| O1 | `main.py:91` | Only `FileNotFoundError` and `RuntimeError` are caught. `httpx.ConnectError` (`download.py:60`), `sqlite3.OperationalError`, and `ValueError` from a bad `--file` name print tracebacks. | Catch `httpx.HTTPError`, `sqlite3.Error` and `ValueError` too. |
-| O2 | `main.py:19` | `refresh --file foo.zip` sets `source_date = "foo"`. `render` then crashes on `date.fromisoformat`. **Verified by reading.** | Check the name against `ZIP_NAME`. |
-| O3 | `answer.py:115-120` | The retry repeats the identical call for *any* RuntimeError, including timeouts (so up to 2 × 240 s) and budget stops. PLAN §7 says "retry with the error message"; that isn't implemented. | Retry only on schema or parse failure; don't retry timeouts. |
-| O4 | `answer.py:38`, `retrieve.py:67` | The cached Retriever's SQLite connection only works in the thread that made it. A parallel eval fails with `ProgrammingError`. **Verified** while running these probes. | Use `check_same_thread=False` (read-only), or one connection per thread. Then the eval can run its Claude calls in parallel (~4× faster). |
-| O5 | `index.py:87` | The sanity gate checks only `≥ 900 topics`. A 10% drop (1,015 → 910) passes silently, and PLAN's "fail on any empty summary" became "skip". | Also fail if topics or chunks drop more than ~5% compared with the current index. |
-| O6 | `parse.py:29` | Dropping every `<p class="">` assumes it only ever holds the agency line. If NLM reuses that markup for content, text disappears without a warning. | Drop it only if it matches `^[A-Z]+:`, and count the drops. |
-| O7 | `config.py:9` | `ROOT = parents[2]` only works with `pip install -e`. A normal install points at `site-packages/..`, where `prompts/` doesn't exist. | Ship `prompts/` as package data (`importlib.resources`) and put data under a user directory. |
-| O8 | `download.py:81-85` | `open_xml` leaves the `ZipFile` open. | Use a context manager or `ExitStack`. |
-| O9 | `answer.py:96-101` | Two asks of the same question in the same second overwrite each other's saved file. | Add microseconds or a counter. |
-| O10 | `schemas.py:65-70`, `run.py:15` | The `Answer` model is never used, and the schema's `cited` field is ignored, so it costs output tokens for nothing. | Validate the JSON with `Answer`, or drop `cited` from the schema. |
-| O11 | `answer.py:65` | The whole question, including any instructions in it, becomes the `##` title ("What is gout? Please include a direct link…"). | Cosmetic. Shorten long titles. |
-| O12 | tests | No tests cover `ask` or `render` (with a mocked `call_claude`), the floor or `title_match`, the vector path (fixtures use `embed=False`), the index-swap rollback, the download fallback, or other citation formats. | Add them. The mocked-Claude `ask` test matters most. |
-| O13 | repo | No ruff, mypy, CI or Makefile, unlike recall-watchdog. A reviewer will notice the mismatch between your two repos. | Copy recall-watchdog's `make check` + GitHub Actions. |
-| O14 | `retrieve.py` | Typos fall into nonsense: "wat is diabeetus" returned Prader-Willi, Islet Cell Transplant and Cryptosporidiosis. | Note it as a known limit, or add a fuzzy title match on the cosine 0.55–0.65 band. |
+Line numbers are for the current code (`b0f21a5`).
+
+| ID | Status | Where | Finding | Fix |
+|---|---|---|---|---|
+| O1 | **Open** | `main.py:100` | Only `FileNotFoundError` and `RuntimeError` are caught. `httpx.ConnectError` (`download.py:60`), `sqlite3.OperationalError`, and `ValueError` from a bad `--file` name print tracebacks. | Catch `httpx.HTTPError`, `sqlite3.Error` and `ValueError` too. |
+| O2 | **Open** | `main.py:19` | `refresh --file foo.zip` sets `source_date = "foo"`. `render` then crashes on `date.fromisoformat`. **Verified by reading.** | Check the name against `ZIP_NAME`. |
+| O3 | **Open** | `answer.py:176-181` | The retry repeats the identical call for *any* RuntimeError, including timeouts (so up to 2 × 240 s) and budget stops. PLAN §7 says "retry with the error message"; that isn't implemented. (Since I3, an emergency or crisis question still shows its safety line if both calls fail.) | Retry only on schema or parse failure; don't retry timeouts. |
+| O4 | **Open** | `answer.py` `_retriever`, `retrieve.py:92` | The cached Retriever's SQLite connection only works in the thread that made it. A parallel eval fails with `ProgrammingError`. **Verified** while running the probes. The evals are still sequential: the dev, test and realistic runs were done as separate processes. | Use `check_same_thread=False` (read-only), or one connection per thread. Then the eval can run its Claude calls in parallel (~4× faster). |
+| O5 | **Open** | `index.py:95` | The sanity gate checks only `≥ 900 topics`. A 10% drop (1,015 → 910) passes silently, and PLAN's "fail on any empty summary" became "skip". | Also fail if topics or chunks drop more than ~5% compared with the current index. |
+| O6 | **Open** | `parse.py:29` | Dropping every `<p class="">` assumes it only ever holds the agency line. If NLM reuses that markup for content, text disappears without a warning. | Drop it only if it matches `^[A-Z]+:`, and count the drops. |
+| O7 | **Open** | `config.py:9` | `ROOT = parents[2]` only works with `pip install -e`. A normal install points at `site-packages/..`, where `prompts/` doesn't exist. | Ship `prompts/` as package data (`importlib.resources`) and put data under a user directory. |
+| O8 | **Open** | `download.py:83` | `open_xml` leaves the `ZipFile` open. | Use a context manager or `ExitStack`. |
+| O9 | **Fixed** (with I10, `b0f21a5`) | `answer.py` `_save` | Two asks of the same question in the same second overwrote each other's saved file. | Saved names now include microseconds plus a hash. |
+| O10 | **Open** | `schemas.py:65`, `run.py:15` | The `Answer` model is never used (it now has `coverage`, but nothing validates against it), and the schema's `cited` field is ignored, so it costs output tokens for nothing. | Validate the JSON with `Answer`, or drop `cited` from the schema. |
+| O11 | **Open** | `answer.py:96` | The whole question, including any instructions in it, becomes the `##` title ("What is gout? Please include a direct link…"). | Cosmetic. Shorten long titles. |
+| O12 | **Partly fixed** | tests | **Now covered** (90 tests): `ask` and `render` with retrieval and Claude mocked (`test_ask.py`, `test_safety.py`), the floor and `title_match`, other citation formats, link removal, embedding/index mismatches (`test_index_integrity.py`), and the eval and judge checks. **Still missing:** the vector path with real embeddings (fixtures use `embed=False`), and the download fallback when the XML index page can't be read. | Add those two. The vector test can use a tiny cached model, or be marked slow. |
+| O13 | **Open** ⚠️ | repo | No ruff, mypy, CI or Makefile, unlike recall-watchdog. A reviewer will notice the mismatch between your two repos. | Copy recall-watchdog's `make check` + GitHub Actions. |
+| O14 | **Open** | `retrieve.py` | Typos fall into nonsense: "wat is diabeetus" returned Prader-Willi, Islet Cell Transplant and Cryptosporidiosis. | Note it as a known limit, or add a fuzzy title match on the cosine 0.55–0.65 band. |
 
 ---
 
@@ -356,11 +404,7 @@ Credit where due. Keep these, and point to them in the README:
 
 ## Suggested order
 
-1. **B2** (one line) and **B3** (README wording): quick, and they stop the README from overstating.
-2. **B1** title-match rules, and **I3** emergency pre-check.
-3. **B4** reviewed gold set with a dev/test split and harder questions (Appendix), then rerun the ablation.
-4. **I1** faithfulness judge, with **I2** prompt exceptions and **I4** metric cleanup alongside.
-5. **I5–I10**, then the O items and CI (O13) before going public.
+_The original order (B2/B3 → B1 + I3 → B4 → I1/I2/I4 → I5–I10 → O items) has been followed through I10. For what's next, see **What's left to do** at the top: items 1–4 before going public, then 5–9, then the O items._
 
 ---
 
