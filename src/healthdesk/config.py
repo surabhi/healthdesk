@@ -1,0 +1,46 @@
+"""Paths and tunable settings, in one place."""
+
+import os
+from pathlib import Path
+
+# WHAT: The project root (the folder with pyproject.toml). HEALTHDESK_HOME overrides it (used by tests).
+# WHY:  Everything the tool writes (index, raw downloads, saved answers) lives under the project, so
+#       it is easy to find and delete.
+ROOT = Path(os.environ.get("HEALTHDESK_HOME", Path(__file__).resolve().parents[2]))
+DATA_DIR = ROOT / "data"
+RAW_DIR = DATA_DIR / "raw"
+MODELS_DIR = DATA_DIR / "models"
+DB_PATH = DATA_DIR / "healthdesk.sqlite"
+EMB_PATH = DATA_DIR / "embeddings.npy"
+OUTPUT_DIR = ROOT / "output"
+PROMPTS_DIR = ROOT / "prompts"
+EVALS_DIR = ROOT / "evals"
+
+# Source
+XML_INDEX_URL = "https://medlineplus.gov/xml.html"
+ZIP_URL = "https://medlineplus.gov/xml/mplus_topics_compressed_{date}.zip"
+KEEP_RAW = 2  # raw zips kept on disk
+
+# Index
+EMBED_MODEL = "BAAI/bge-small-en-v1.5"
+# bge v1.5 recommends this prefix on queries (not on passages) for retrieval.
+QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+MIN_TOPICS = 900  # index sanity gate: MedlinePlus has ~1,000 English topics
+CHUNK_MAX_WORDS = 300  # ~400 tokens; bge-small truncates at 512 tokens
+CHUNK_MIN_WORDS = 60  # smaller sections are merged with the next one
+CHUNK_OVERLAP_WORDS = 40  # carried over when a long section is split
+
+# Retrieval
+CANDIDATES = 30  # per retriever, before fusion
+TOP_K = 8  # chunks sent to the model
+PER_TOPIC_CAP = 2  # first pass: at most this many chunks per topic
+RRF_K = 60  # standard reciprocal rank fusion constant
+# Below this best cosine similarity (and with no strong title match) the question is treated as
+# not covered and Claude is not called. Tuned on evals/gold.toml (see docs/PLAN.md §10).
+MIN_COSINE = 0.70
+
+# Answer
+ANSWER_MODEL = "sonnet"
+MAX_BUDGET_USD = "0.50"  # per claude -p call
+CLAUDE_TIMEOUT_S = 240
+STALE_DAYS = 30
