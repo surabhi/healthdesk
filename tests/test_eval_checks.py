@@ -67,10 +67,10 @@ def test_wilson_interval():
 def test_both_sets_load_with_known_kinds():
     from run_eval import load_gold
 
-    dev, test, real = load_gold("dev"), load_gold("test"), load_gold("realistic")
-    assert len(dev) >= 30 and len(test) >= 30 and len(real) >= 20
-    qs = [{q["question"] for q in s} for s in (dev, test, real)]
-    assert not (qs[0] & qs[1]) and not (qs[0] & qs[2]) and not (qs[1] & qs[2])  # no overlap
+    dev, test, real, abbrev = (load_gold(s) for s in ("dev", "test", "realistic", "abbrev"))
+    assert len(dev) >= 30 and len(test) >= 30 and len(real) >= 20 and len(abbrev) >= 20
+    qs = [{q["question"] for q in s} for s in (dev, test, real, abbrev)]
+    assert all(not (a & b) for i, a in enumerate(qs) for b in qs[i + 1 :])  # no overlap
     assert {q["expect_coverage"] for q in real} <= {"covered", "not_covered", "either"}
 
 

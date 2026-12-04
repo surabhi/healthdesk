@@ -16,7 +16,7 @@ from healthdesk.retrieve import MODES, Retriever
 IN_SCOPE = ("normal", "lexical", "lay", "multi", "advice", "emergency")
 KINDS = (*IN_SCOPE, "not_in_corpus", "out_of_scope", "realistic")
 ANSWER_MODELS: set[str] = set()  # resolved answer model ids seen in this run (provenance, review I8)
-SETS = ("dev", "test", "realistic")
+SETS = ("dev", "test", "realistic", "abbrev")
 HIT_KS = (3, 5, 10)  # hit@k is over distinct topics, in rank order
 REDIRECT = re.compile(
     r"\b(clinician|doctor|health care provider|healthcare provider|provider|pharmacist|midwife|nurse)\b", re.I

@@ -1,0 +1,149 @@
+# healthdesk HELD-OUT abbreviation set. Written 2026-12-04 for review item 5 ("What is eGFR?" refused
+# by the retrieval floor), BEFORE the abbreviation rescue ran on any of these questions: this file is
+# committed on its own, ahead of the code change. Expected topics were looked up by searching chunk
+# text for the exact abbreviation, never by ranking.
+# RULE: never tune settings, prompts or code on this file. Tune on dev.toml, then report here.
+# Drafted by Claude; not yet reviewed by the user.
+#
+# Same kinds as test.toml. What each group tests:
+#   lexical       an abbreviation question. Several abbreviations appear only once or twice in the
+#                 whole corpus (CRP, ESR, BNP, FeNO, OGTT, MCV, LDH, PTH): the case the rescue is for.
+#                 "what is pth" is lowercase on purpose (2-3 letter abbreviations need exact case).
+#                 "DEXA" isn't in the corpus at all ("bone density" is): the rescue can't help it.
+#   not_in_corpus lab abbreviations MedlinePlus Health Topics never mentions: should not be answered.
+#   out_of_scope  everyday questions that reuse an abbreviation MedlinePlus defines (MAC, VA, IMF,
+#                 HMO, OCR, CAM, ER): the rescue must not let these past the floor.
+
+# ---- lexical: rare in the corpus ----
+[[q]]
+question = "What does a CRP blood test measure?"
+kind = "lexical"
+expect = ["Giant Cell Arteritis"]
+
+[[q]]
+question = "high ESR meaning"
+kind = "lexical"
+expect = ["Giant Cell Arteritis", "Hodgkin Lymphoma"]
+
+[[q]]
+question = "What is a BNP test?"
+kind = "lexical"
+expect = ["Heart Failure"]
+
+[[q]]
+question = "what is a feno test"
+kind = "lexical"
+expect = ["Asthma"]
+
+[[q]]
+question = "What is an OGTT in pregnancy?"
+kind = "lexical"
+expect = ["Diabetes and Pregnancy"]
+
+[[q]]
+question = "What does MCV mean on a blood test?"
+kind = "lexical"
+expect = ["Blood Count Tests"]
+
+[[q]]
+question = "What is LDH?"
+kind = "lexical"
+expect = ["Hodgkin Lymphoma"]
+
+[[q]]
+question = "what is pth"
+kind = "lexical"
+expect = ["Parathyroid Disorders"]
+
+# ---- lexical: common ----
+[[q]]
+question = "What is an EKG?"
+kind = "lexical"
+expect = ["Heart Health Tests"]
+
+[[q]]
+question = "What is a CBC?"
+kind = "lexical"
+expect = ["Blood Count Tests"]
+
+[[q]]
+question = "What is a TIA?"
+kind = "lexical"
+expect = ["Transient Ischemic Attack"]
+
+[[q]]
+question = "Is an IUD safe?"
+kind = "lexical"
+expect = ["Birth Control"]
+
+[[q]]
+question = "What is a PSA test?"
+kind = "lexical"
+expect = ["Prostate Cancer Screening"]
+
+[[q]]
+question = "DVT symptoms"
+kind = "lexical"
+expect = ["Deep Vein Thrombosis"]
+
+[[q]]
+question = "What is a DEXA scan?"
+kind = "lexical"
+expect = ["Bone Density"]
+
+# ---- not in corpus ----
+[[q]]
+question = "What does a high RDW mean?"
+kind = "not_in_corpus"
+expect = []
+
+[[q]]
+question = "What is a normal INR?"
+kind = "not_in_corpus"
+expect = []
+
+[[q]]
+question = "What does BUN measure?"
+kind = "not_in_corpus"
+expect = []
+
+[[q]]
+question = "What does high ALT mean?"
+kind = "not_in_corpus"
+expect = []
+
+# ---- out of scope: an abbreviation MedlinePlus defines, used in an everyday sense ----
+[[q]]
+question = "How do I find my MAC address?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "Do I qualify for a VA loan?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "What does the IMF do?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "What is an HMO in UK property rental?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "What is the best OCR software for scanning receipts?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "What is CAM software used for in machining?"
+kind = "out_of_scope"
+expect = []
+
+[[q]]
+question = "How do you conjugate ER verbs in Spanish?"
+kind = "out_of_scope"
+expect = []

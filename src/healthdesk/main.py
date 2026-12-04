@@ -111,9 +111,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     e.add_argument(
         "--set",
-        choices=("dev", "test", "realistic"),
+        choices=("dev", "test", "realistic", "abbrev"),
         default="dev",
-        help="dev (tuning), test (held out) or realistic (coverage of everyday questions); default dev",
+        help="dev (tuning), test (held out), realistic (coverage of everyday questions) or abbrev "
+        "(held out: abbreviations and look-alikes, review item 5); default dev",
     )
     e.add_argument(
         "--jobs",
