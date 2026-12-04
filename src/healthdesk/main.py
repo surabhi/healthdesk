@@ -1,0 +1,97 @@
+"""healthdesk command line: refresh, search, ask, eval."""
+
+import argparse
+import sys
+import time
+
+from . import config
+
+
+def cmd_refresh(args) -> int:
+    from .download import fetch_latest, open_xml
+    from .index import build
+    from .parse import iter_topics
+
+    t0 = time.time()
+    if args.file:
+        from pathlib import Path
+
+        zip_path, date = Path(args.file), Path(args.file).stem.rsplit("_", 1)[-1]
+    else:
+        zip_path, date = fetch_latest()
+    skipped: dict = {}
+    with open_xml(zip_path) as xml:
+        meta = build(iter_topics(xml, skipped), source_date=date, embed=not args.no_embed)
+    print(
+        f"Index ready: {meta['topics']} topics, {meta['chunks']} chunks from MedlinePlus data of {date} "
+        f"(skipped {skipped.get('no_summary', 0)} without a summary) in {time.time() - t0:.0f}s."
+    )
+    return 0
+
+
+def cmd_search(args) -> int:
+    from .retrieve import Retriever
+
+    r = Retriever().search(args.question, mode=args.mode, k=args.k)
+    cos = f"{r.best_cosine:.3f}" if r.best_cosine is not None else "n/a"
+    print(f"mode={r.mode}  covered={r.covered}  best_cosine={cos}  title_match={r.title_match}\n")
+    for i, h in enumerate(r.hits, 1):
+        ranks = f"bm25#{h.bm25_rank or '-'} vec#{h.vec_rank or '-'}"
+        print(f"{i}. [{h.chunk_id}] {h.title} / {h.section or '(intro)'}  ({ranks}, rrf={h.score:.4f})")
+        if args.verbose:
+            print("   " + h.text.replace("\n", "\n   ")[:600] + "\n")
+    return 0
+
+
+def cmd_ask(args) -> int:
+    from .answer import ask
+
+    result = ask(args.question, save=not args.no_save)
+    print(result.markdown)
+    if result.saved_to:
+        print(f"\n(saved to {result.saved_to})", file=sys.stderr)
+    return 0 if result.ok else 1
+
+
+def cmd_eval(args) -> int:
+    sys.path.insert(0, str(config.EVALS_DIR))
+    from run_eval import run  # evals/run_eval.py
+
+    return run(answers=args.answers)
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="healthdesk", description="Cited health Q&A over MedlinePlus.")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    r = sub.add_parser("refresh", help="download the newest MedlinePlus file and rebuild the index")
+    r.add_argument("--file", help="use this downloaded mplus_topics_compressed_<date>.zip instead")
+    r.add_argument("--no-embed", action="store_true", help="skip embeddings (BM25-only index; for debugging)")
+    r.set_defaults(func=cmd_refresh)
+
+    s = sub.add_parser("search", help="show the ranked chunks for a question (no Claude call)")
+    s.add_argument("question")
+    s.add_argument("--mode", choices=("hybrid", "bm25", "vector"), default="hybrid")
+    s.add_argument("-k", type=int, default=config.TOP_K)
+    s.add_argument("-v", "--verbose", action="store_true", help="print chunk text")
+    s.set_defaults(func=cmd_search)
+
+    a = sub.add_parser("ask", help="answer a health question with MedlinePlus citations")
+    a.add_argument("question")
+    a.add_argument("--no-save", action="store_true", help="don't save the answer in output/")
+    a.set_defaults(func=cmd_ask)
+
+    e = sub.add_parser("eval", help="run the gold-set evaluation (retrieval; --answers also runs Claude)")
+    e.add_argument("--answers", action="store_true", help="also generate answers (one Sonnet call per question)")
+    e.set_defaults(func=cmd_eval)
+
+    args = p.parse_args(argv)
+    try:
+        return args.func(args)
+    except (FileNotFoundError, RuntimeError) as exc:
+        print(f"healthdesk: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

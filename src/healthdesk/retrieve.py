@@ -1,0 +1,150 @@
+"""Hybrid retrieval: BM25 (SQLite FTS5) + embedding cosine, fused with reciprocal rank fusion."""
+
+import json
+import re
+import sqlite3
+from functools import cached_property
+from pathlib import Path
+
+import numpy as np
+
+from . import config
+from .schemas import Hit, Retrieval
+
+MODES = ("hybrid", "bm25", "vector")
+
+STOPWORDS = set(
+    """a about above after again all am an and any are as at be because been before being below between both
+    but by can could did do does doing down during each few for from further had has have having he her here
+    hers him his how i if in into is it its itself just me more most my no nor not now of off on once only or
+    other our out over own same she should so some such than that the their them then there these they this
+    those through to too under until up very was we were what when where which while who whom why will with
+    would you your yours tell explain mean means meaning difference between vs versus""".split()
+)
+
+
+def fts_query(question: str) -> str | None:
+    """Question -> an FTS5 OR-query of its content words (quoted, so FTS syntax in the text is inert)."""
+    words = [w for w in re.findall(r"[a-z0-9]+", question.lower()) if w not in STOPWORDS and len(w) > 1]
+    return " OR ".join(f'"{w}"' for w in dict.fromkeys(words)) or None
+
+
+def rrf(rankings: list[list[int]], k: int = config.RRF_K) -> dict[int, float]:
+    """Reciprocal rank fusion: each item scores sum(1 / (k + rank)) over the rankings it appears in."""
+    scores: dict[int, float] = {}
+    for ranking in rankings:
+        for rank, item in enumerate(ranking, start=1):
+            scores[item] = scores.get(item, 0.0) + 1.0 / (k + rank)
+    return scores
+
+
+def diverse_top(order: list[int], topic_of: dict[int, str], k: int, cap: int) -> list[int]:
+    """Top k items, at most `cap` per topic on the first pass, then filled from the rest in order."""
+    picked: list[int] = []
+    per: dict[str, int] = {}
+    for item in order:
+        if len(picked) == k:
+            break
+        if per.get(topic_of[item], 0) < cap:
+            picked.append(item)
+            per[topic_of[item]] = per.get(topic_of[item], 0) + 1
+    for item in order:
+        if len(picked) == k:
+            break
+        if item not in picked:
+            picked.append(item)
+    return picked
+
+
+class Retriever:
+    """Loads the index lazily; one instance answers many queries (used by ask, search and eval)."""
+
+    def __init__(self, db_path: Path | None = None, emb_path: Path | None = None) -> None:
+        self.db_path = db_path or config.DB_PATH
+        self.emb_path = emb_path or config.EMB_PATH
+        if not self.db_path.exists():
+            raise FileNotFoundError("No index yet. Run `healthdesk refresh` first.")
+        self.db = sqlite3.connect(self.db_path)
+        self.db.row_factory = sqlite3.Row
+
+    @cached_property
+    def embeddings(self) -> np.ndarray:
+        if not self.emb_path.exists():
+            raise FileNotFoundError("No embeddings in the index. Run `healthdesk refresh` again.")
+        return np.load(self.emb_path, mmap_mode="r")
+
+    @cached_property
+    def model(self):
+        from .index import _embedder
+
+        return _embedder()
+
+    @cached_property
+    def names(self) -> list[tuple[str, str]]:
+        """(lowercased topic title or alias, topic_id), longest first, for title_match."""
+        out = []
+        for r in self.db.execute("SELECT id, title, also_called, see_refs FROM topics"):
+            for name in [r["title"], *json.loads(r["also_called"]), *json.loads(r["see_refs"])]:
+                if len(name) >= 4:
+                    out.append((name.lower(), r["id"]))
+        return sorted(out, key=lambda x: -len(x[0]))
+
+    def title_match(self, question: str) -> bool:
+        q = f" {re.sub(r'[^a-z0-9]+', ' ', question.lower())} "
+        return any(f" {re.sub(r'[^a-z0-9]+', ' ', n).strip()} " in q for n, _ in self.names)
+
+    def bm25(self, question: str, n: int = config.CANDIDATES) -> list[int]:
+        q = fts_query(question)
+        if not q:
+            return []
+        rows = self.db.execute(
+            # weights: title 4, aliases 2, body 1 (bm25() is lower-is-better)
+            "SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts, 4.0, 2.0, 1.0) LIMIT ?",
+            (q, n),
+        )
+        return [r[0] for r in rows]
+
+    def vector(self, question: str, n: int = config.CANDIDATES) -> tuple[list[int], dict[int, float]]:
+        qv = np.array(next(iter(self.model.embed([config.QUERY_PREFIX + question]))), dtype=np.float32)
+        qv /= np.linalg.norm(qv)
+        sims = self.embeddings @ qv
+        top = np.argsort(-sims)[:n]
+        rowids = [int(i) + 1 for i in top]  # embeddings row i = chunk rowid i+1 (see index.build)
+        return rowids, {int(i) + 1: float(sims[i]) for i in top}
+
+    def _hits(self, rowids: list[int]) -> dict[int, sqlite3.Row]:
+        marks = ",".join("?" * len(rowids))
+        rows = self.db.execute(
+            f"SELECT c.rowid, c.chunk_id, c.topic_id, c.section, c.text, t.title, t.url "
+            f"FROM chunks c JOIN topics t ON t.id = c.topic_id WHERE c.rowid IN ({marks})",
+            rowids,
+        )
+        return {r["rowid"]: r for r in rows}
+
+    # WHAT: The top-k chunks for a question in one of three modes, plus the retrieval-floor decision.
+    # WHY:  bm25 and vector modes exist for the ablation in `healthdesk eval`; ask always uses hybrid.
+    #       The floor (docs/PLAN.md §7): a question is "covered" if it names a topic/alias or the best
+    #       cosine reaches MIN_COSINE; otherwise ask answers "not covered" without calling Claude.
+    # WHO CALLS: answer.ask, main.cmd_search, evals.
+    def search(self, question: str, mode: str = "hybrid", k: int = config.TOP_K) -> Retrieval:
+        if mode not in MODES:
+            raise ValueError(f"mode must be one of {MODES}")
+        b = self.bm25(question) if mode in ("hybrid", "bm25") else []
+        v, cos = self.vector(question) if mode in ("hybrid", "vector") else ([], {})
+        scores = rrf([r for r in (b, v) if r])
+        order = sorted(scores, key=lambda i: -scores[i])
+        rows = self._hits(order) if order else {}
+        picked = diverse_top(order, {i: rows[i]["topic_id"] for i in order}, k, config.PER_TOPIC_CAP)
+        hits = [
+            Hit(
+                chunk_id=rows[i]["chunk_id"], topic_id=rows[i]["topic_id"], title=rows[i]["title"],
+                url=rows[i]["url"], section=rows[i]["section"], text=rows[i]["text"],
+                bm25_rank=b.index(i) + 1 if i in b else None, vec_rank=v.index(i) + 1 if i in v else None,
+                cosine=cos.get(i), score=scores[i],
+            )
+            for i in picked
+        ]
+        best = max(cos.values()) if cos else None
+        tm = self.title_match(question)
+        covered = bool(hits) and (tm or (best is not None and best >= config.MIN_COSINE) or (best is None and bool(b)))
+        return Retrieval(query=question, mode=mode, hits=hits, best_cosine=best, title_match=tm, covered=covered)
