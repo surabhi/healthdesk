@@ -37,7 +37,7 @@ def score(q: dict, titles: list[str]) -> tuple[bool, float]:
 
 
 def retrieval_eval(gold: list[dict], r: Retriever) -> tuple[list[str], dict]:
-    lines = ["## Retrieval (top 8)", "", "| Mode | hit@8 | MRR | out-of-scope refused | in-scope wrongly refused |", "|---|---|---|---|---|"]
+    lines = [f"## Retrieval (top {config.TOP_K})", "", f"| Mode | hit@{config.TOP_K} | MRR | out-of-scope refused | in-scope wrongly refused |", "|---|---|---|---|---|"]
     misses: dict[str, list[str]] = {}
     results: dict = {}
     for mode in MODES:

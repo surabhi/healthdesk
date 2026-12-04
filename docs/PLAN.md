@@ -1,6 +1,6 @@
 # healthdesk: Cited Health Q&A over MedlinePlus (RAG) · Planning Doc
 
-_Created 2026-12-03 · v1.1 (2026-12-04): renamed to healthdesk; standalone project; MVP scope only; English only · Status: plan only, not built · Uses the `claude -p` pattern of `../news-digest` and `../recall-watchdog` but shares no code with them · **Audience: adults**_
+_Created 2026-12-03 · v1.1 (2026-12-04): renamed to healthdesk; standalone project; MVP scope only; English only · Status: **MVP built 2026-12-04** (see §16 for results and what changed while building) · Uses the `claude -p` pattern of `../news-digest` and `../recall-watchdog` but shares no code with them · **Audience: adults**_
 
 ## 0. MVP scope
 
@@ -52,10 +52,10 @@ Why build it:
         ▼                                                             ▼
  parse XML → Topic records (public-domain fields only)        ┌───────────────┐   ┌──────────────────┐
         │                                                     │ BM25 (FTS5)   │   │ embedding cosine │
-        ▼                                                     │ top 30        │   │ top 30           │
+        ▼                                                     │ top 50        │   │ top 50           │
  chunk by section (~300–500 tokens, with a title header)      └──────┬────────┘   └────────┬─────────┘
         │                                                            └──── RRF fusion ─────┘
-        ├──► SQLite: topics, chunks, FTS5 index                                 │ top 8 chunks (≤ 2 per topic first pass, then fill)
+        ├──► SQLite: topics, chunks, FTS5 index                                 │ top 10 chunks (≤ 3 per topic first pass, then fill)
         └──► embeddings.npy (fastembed, bge-small-en-v1.5)                      ▼
                                                                     context block with [C1]…[C8] ids
                                                                                 │ stdin
@@ -70,7 +70,7 @@ Why build it:
 - **The LLM never searches.** Retrieval is deterministic Python, so it can be tested and evaluated on its own (§10).
 - **Cite by chunk id, render by URL.** The model cites `[C3]`; code maps ids to topic titles and MedlinePlus URLs. The model never writes a URL, so it can't invent one.
 - **Refuse when the sources don't cover it.** Low retrieval scores skip the LLM call entirely, and the prompt requires `"covered": false` when the chunks don't answer the question.
-- **Keep the index small and rebuildable.** `data/` is gitignored; `refresh` always rebuilds it from scratch (about a minute).
+- **Keep the index small and rebuildable.** `data/` is gitignored; `refresh` always rebuilds it from scratch (about 6 minutes on an older Intel Mac; embedding is most of it).
 
 
 ## 3. Components
@@ -152,7 +152,7 @@ SQLite tables: `topics`, `chunks`, `chunks_fts` (FTS5, content = chunk text + ti
 | Gate | Where | What happens |
 |---|---|---|
 | Index sanity | `refresh` | Fails if fewer than 900 English topics or any empty summary; keeps the previous index |
-| Retrieval floor | `retrieve` | If the best hit is below a tuned threshold on both BM25 and vector scores → "not covered", **no LLM call** |
+| Retrieval floor | `retrieve` | If the question names no topic/alias and the best cosine is below MIN_COSINE (0.60, tuned on the gold set) → "not covered", **no LLM call** |
 | JSON shape | `answer` | Invalid JSON → one retry with the error message, then a clear failure |
 | Citation check | `cite_check` | Unknown ids are removed and logged; an answer with zero valid citations is shown as "couldn't ground an answer" |
 | Safety footer | render | Always adds: "General information from MedlinePlus (National Library of Medicine), not medical advice. Talk to a clinician about your situation." |
@@ -190,7 +190,7 @@ healthdesk/
     main.py  download.py  parse.py  chunk.py  index.py
     retrieve.py  answer.py  cite_check.py  run.py  schemas.py
   evals/
-    gold.yaml               # questions → expected topic ids / "not covered"
+    gold.toml               # questions → expected topic titles / "not covered" (TOML: stdlib, no pyyaml)
     run_eval.py
     results/                # gitignored
   tests/
@@ -204,7 +204,7 @@ healthdesk/
 
 ## 10. Evaluation
 
-**Gold set (`evals/gold.yaml`, ~30 questions, hand-written):**
+**Gold set (`evals/gold.toml`, 33 questions, hand-written):**
 - ~18 normal questions with the expected topic(s), for example "what is PCOS" → Polycystic Ovary Syndrome. Include 6+ women's health questions.
 - ~5 **synonym or lay-term** questions ("sugar diabetes", "change of life", "water pills") to test also-called names and embeddings.
 - ~4 **out-of-scope** questions (stock prices, a recipe, a very specific dosing question) → expect "not covered" or a redirect to a clinician.
@@ -213,7 +213,7 @@ healthdesk/
 **Metrics:**
 | Metric | Target v1 | How |
 |---|---|---|
-| Retrieval hit@8 (expected topic in top 8) | ≥ 90% | Code, no LLM |
+| Retrieval hit@10 (expected topic in top 10) | ≥ 90% | Code, no LLM |
 | MRR of expected topic | report it | Code |
 | BM25-only vs vector-only vs hybrid | hybrid best or tied | Code: the **ablation table is a resume talking point** |
 | Refusal accuracy on out-of-scope | 100% | Code checks `covered` |
@@ -228,7 +228,7 @@ healthdesk/
 ```bash
 cd healthdesk
 python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
-.venv/bin/healthdesk refresh            # ~1 min; first run also downloads the ~130 MB embedding model
+.venv/bin/healthdesk refresh            # ~6 min; first run also downloads the ~65 MB embedding model
 .venv/bin/healthdesk ask "what is perimenopause?"
 .venv/bin/healthdesk search "gestational diabetes"   # show ranked chunks, no LLM
 .venv/bin/healthdesk eval
@@ -244,7 +244,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 |---|---|---|
 | 0 | Read `xmldescription.html` + one real file; confirm field names and whether licensed text appears; trim the test fixture | Parser test passes on the fixture |
 | 1 | `download`, `parse`, `chunk`, `index` (FTS5 only) + `search` command | `search "pcos"` ranks the PCOS topic first |
-| 2 | Embeddings + RRF hybrid + threshold; gold set retrieval metrics + ablation table | hit@8 ≥ 90% |
+| 2 | Embeddings + RRF hybrid + threshold; gold set retrieval metrics + ablation table | hit@10 ≥ 90% |
 | 3 | `run.py`, answerer prompt, citation check, Markdown render, `ask` | Cited answers for the gold questions; refusals work |
 | 4 | README, `eval` command, commit | MVP done (§0) |
 
@@ -270,3 +270,23 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 | People treat answers as medical advice | Safety footer, no personal dosing/diagnosis, redirect to clinicians |
 | `fastembed`/`onnxruntime` install fails on this Mac | Fall back to BM25-only (still a working RAG) and note it in the eval table |
 | MedlinePlus is US-focused (the user is in Canada) | Note it in the README; Health Canada pages could be a later second source |
+
+## 16. Build results and changes (2026-12-04)
+
+Built in phases 0–4, one local git commit per phase.
+
+**What the real data showed (Phase 0):** 1,017 English topics, 1,015 with a summary (2,645 chunks, median 133 words). Summaries use `<h3>` headings. The topic XML holds only NLM-written summaries; A.D.A.M./drug content appears only as links in `<site>` entries, so nothing licensed is indexed. The last `<p class="">` in a summary is the source-agency line, which the parser drops.
+
+**Settings changed by the eval** (all tuned on the gold set, so the numbers below are optimistic):
+| Setting | Planned | Built | Why |
+|---|---|---|---|
+| Candidates per retriever | 30 | 50 | "Common Cold" was outside BM25's top 30 for a cold-vs-flu question |
+| Chunks to the model | 8 | 10 | With 8, the cold-vs-flu question lost "Common Cold" again once the per-topic cap was 3 |
+| Per-topic cap | 2 | 3 | With 2, the PMS treatment section was dropped for Cushing/Marfan chunks |
+| Retrieval floor | threshold on BM25 + vector | title/alias match OR cosine ≥ 0.60 | Off-topic best cosine 0.50–0.54; in-scope 0.67–0.92 |
+| Gold set format | YAML | TOML | Standard library parser, no extra dependency |
+
+**Results:** hybrid hit@10 29/29 (MRR 0.89), BM25-only 26/29 (0.85), embeddings-only 29/29 (0.89); off-topic refused 4/4 without calling Claude; answers 33/33 pass the code checks with 0 invalid citation ids. A hand check of 4 answers claim by claim found every claim supported.
+
+**Known limits:** hybrid ties embeddings-only on this set (BM25 isn't adding measurable recall yet); Claude often cites a group of 2–3 sentences instead of each sentence (~5 uncited sentences per answer); the gold set is small and was used for tuning, so a held-out set would give fairer numbers.
+

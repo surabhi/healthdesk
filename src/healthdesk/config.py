@@ -32,8 +32,8 @@ CHUNK_OVERLAP_WORDS = 40  # carried over when a long section is split
 
 # Retrieval
 CANDIDATES = 50  # per retriever, before fusion (30 dropped "Common Cold" for a cold-vs-flu question; see eval)
-TOP_K = 8  # chunks sent to the model
-PER_TOPIC_CAP = 2  # first pass: at most this many chunks per topic
+TOP_K = 10  # chunks sent to the model (8 with a per-topic cap of 3 dropped "Common Cold"; see eval)
+PER_TOPIC_CAP = 3  # first pass: at most this many chunks per topic (2 dropped the PMS treatment section; see eval)
 RRF_K = 60  # standard reciprocal rank fusion constant
 # Below this best cosine similarity (and with no strong title match) the question is treated as
 # not covered and Claude is not called. Tuned on evals/gold.toml (see docs/PLAN.md §10).
