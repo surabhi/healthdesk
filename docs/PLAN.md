@@ -152,7 +152,7 @@ SQLite tables: `topics`, `chunks`, `chunks_fts` (FTS5, content = chunk text + ti
 | Gate | Where | What happens |
 |---|---|---|
 | Index sanity | `refresh` | Fails if fewer than 900 English topics or any empty summary; keeps the previous index |
-| Retrieval floor | `retrieve` | If the best cosine is below MIN_COSINE (0.60, tuned on the dev set), and the question doesn't both name a topic (title, multi-word alias or acronym) and score at least TITLE_RESCUE_MIN_COSINE (0.50) → "not covered", **no LLM call** |
+| Retrieval floor | `retrieve` | If the best cosine is below MIN_COSINE (0.60, tuned on the dev set), and the question doesn't both name a topic (title, multi-word alias, acronym, or an abbreviation the corpus defines in parentheses that one chunk shares with every other content word of the question) and score at least TITLE_RESCUE_MIN_COSINE (0.50) → "not covered", **no LLM call** |
 | JSON shape | `answer` | Invalid JSON → one retry with the error message, then a clear failure |
 | Citation check | `cite_check` | Unknown ids are removed and logged; an answer with zero valid citations is shown as "couldn't ground an answer" |
 | Safety footer | render | Always adds: "General information from MedlinePlus (National Library of Medicine), not medical advice. Talk to a clinician about your situation." |
@@ -285,7 +285,7 @@ Built in phases 0–4, one local git commit per phase.
 | Candidates per retriever | 30 | 50 | "Common Cold" was outside BM25's top 30 for a cold-vs-flu question |
 | Chunks to the model | 8 | 10 | With 8, the cold-vs-flu question lost "Common Cold" again once the per-topic cap was 3 |
 | Per-topic cap | 2 | 3 | With 2, the PMS treatment section was dropped for Cushing/Marfan chunks |
-| Retrieval floor | threshold on BM25 + vector | cosine ≥ 0.60, OR a title / multi-word / acronym name match with cosine ≥ 0.50 | Off-topic best cosine 0.50–0.54; in-scope 0.67–0.92. Changed after review B1: any alias used to override the cosine, so "crypto", "battery" and "period" let off-topic questions through |
+| Retrieval floor | threshold on BM25 + vector | cosine ≥ 0.60, OR a title / multi-word / acronym name match, or a defined abbreviation in context, with cosine ≥ 0.50 | Off-topic best cosine 0.50–0.54; in-scope 0.67–0.92. Changed after review B1: any alias used to override the cosine, so "crypto", "battery" and "period" let off-topic questions through. Review item 5 added defined abbreviations ("What is eGFR?", 0.58); requiring every other content word in one chunk with the abbreviation keeps out "PANDAS in Python" and "PPO in sales" |
 | Gold set format | YAML | TOML | Standard library parser, no extra dependency |
 
 **Results:** hybrid hit@10 29/29 (MRR 0.89), BM25-only 26/29 (0.85), embeddings-only 29/29 (0.89); off-topic refused 4/4 without calling Claude (after the B1 fix, 10/12 with 8 alias-collision questions added); answers 33/33 pass the code checks with 0 invalid citation ids (after the B1 and B2 fixes, with the stricter advice and emergency checks: 40/41; the fail is the Facebook-privacy question, which Claude partly answers). A hand check of 4 answers claim by claim found every claim supported.

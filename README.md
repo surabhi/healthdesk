@@ -28,7 +28,7 @@ ask:      question → BM25 top 50 + embedding top 50 → reciprocal rank fusion
 ```
 
 - **The model can't invent sources or links.** It cites chunk ids like `[C3]`. Code normalizes other citation formats (`[C1–C3]`, `[C1; C2]`, `(C1)`), checks every id, and turns the ids into MedlinePlus URLs. Any URL or Markdown link the model writes itself is removed, and the eval fails that answer. Read-more links and related topics come from the index too.
-- **Most off-topic questions never reach Claude.** If the best embedding match is weak, healthdesk says MedlinePlus doesn't cover it without calling Claude. Naming a topic (its title, a multi-word name like "change of life" or an acronym like "PCOS") rescues a question just below the cutoff. Single-word aliases don't count, because many are everyday words or slang ("crypto", "period", "grass"). Off-topic questions that still score high ("How do I grow grass in shade?") are refused by the model.
+- **Most off-topic questions never reach Claude.** If the best embedding match is weak, healthdesk says MedlinePlus doesn't cover it without calling Claude. Naming a topic (its title, a multi-word name like "change of life" or an acronym like "PCOS") rescues a question just below the cutoff. Single-word aliases don't count, because many are everyday words or slang ("crypto", "period", "grass"). So does an abbreviation MedlinePlus defines in its text, such as "estimated glomerular filtration rate (eGFR)", but only if one passage using it also contains every other content word of the question. That keeps out "What is PANDAS in Python?". Off-topic questions that still score high ("How do I grow grass in shade?") are refused by the model.
 - **Emergencies and crises get a fixed safety line from code, first.** Before anything else, `safety.py` checks the question for signs of an emergency happening now ("can't breathe", "face is drooping", "throat is swelling", chest pain "right now") or of suicide or self-harm.
   - If it matches, a fixed line leads the answer: 911, or 988 (U.S. and Canada) for a crisis. It leads even if retrieval finds nothing or Claude fails.
   - Every "not covered" reply also mentions 911.
@@ -96,7 +96,13 @@ On held-out questions, embeddings-only misses "What is eGFR?" and "My mom's face
 - advice: redirects to a clinician and gives no dose
 - emergency: the first sentence says to call 911, 988 or the emergency number
 
-The one fail is **"What is eGFR?"**. MedlinePlus covers it, but the retrieval floor refused it: cosine 0.58, and the question doesn't name a topic.
+The one fail in that run was **"What is eGFR?"**. MedlinePlus covers it, but the retrieval floor refused it: cosine 0.58, and the question doesn't name a topic. The abbreviation rescue (review item 5) now lets it through; the numbers above predate that change and will be refreshed.
+
+**Abbreviations** (`evals/abbrev.toml`, 26 held-out questions, committed before the rescue rule existed). The rule was tuned on the dev set and on throwaway probes, then run on this set once:
+- Retrieval: hybrid hit@10 14/15, MRR 0.84.
+- The rescue changed 3 floor decisions across all held-out sets. "What is eGFR?" and "What is LDH?" are now answered. "What does the IMF do?" now reaches Claude: the corpus defines IMF as illicitly manufactured fentanyl, and a bare question has no other words to check.
+- It doesn't help "high ESR meaning" (cosine 0.56), because no single passage has both "high" and "ESR".
+- "Do I qualify for a VA loan?" scores 0.63 and passes the floor on cosine alone, without the rescue. For these, the model is the gate.
 
 The held-out emergency and crisis questions all pass now. They are no longer fully held out, though: the safety patterns were written after seeing them. `tests/test_safety.py` checks 20 phrases, including 6 ordinary questions that must not trigger the line.
 

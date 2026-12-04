@@ -3,7 +3,16 @@ import pytest
 from healthdesk import config
 from healthdesk.index import build, read_meta
 from healthdesk.parse import iter_topics
-from healthdesk.retrieve import Retriever, diverse_top, fts_query, passes_floor, rrf, strong_alias
+from healthdesk.retrieve import (
+    Retriever,
+    defined_abbreviations,
+    diverse_top,
+    find_abbreviations,
+    fts_query,
+    passes_floor,
+    rrf,
+    strong_alias,
+)
 
 from .conftest import FIXTURE
 
@@ -81,3 +90,29 @@ def test_retriever_opens_the_index_read_only(retriever):
 
     with pytest.raises(sqlite3.OperationalError, match="readonly"):
         retriever.db.execute("DELETE FROM topics")
+
+
+def test_defined_abbreviations():
+    # Review item 5: abbreviations defined in parentheses, except ones the text also uses as a word
+    texts = [
+        "Kidney tests include an estimated glomerular filtration rate (eGFR) blood test.",
+        "Acute lymphoblastic leukemia (ALL) is a cancer.",
+        "Treat all of them.",
+    ]
+    assert defined_abbreviations(texts) == {"eGFR"}
+
+
+def test_find_abbreviations_case_rule():
+    abbrs = {"eGFR", "MAC", "ER"}
+    assert find_abbreviations("what is egfr", abbrs) == ["egfr"]  # 4+ characters: any case
+    assert find_abbreviations("How do I find my MAC address?", abbrs) == ["MAC"]
+    assert find_abbreviations("how do i reset my mac", abbrs) == []  # 2-3 characters: exact case
+    assert find_abbreviations("conjugating er verbs", abbrs) == []
+
+
+def test_abbreviation_match_needs_the_rest_of_the_question_in_context(retriever):
+    assert "FPG" in retriever.abbreviations and "CGM" in retriever.abbreviations
+    assert retriever.abbreviation_match("What is FPG?")
+    assert retriever.abbreviation_match("what is a CGM for diabetes")  # "diabetes" appears with CGM
+    assert not retriever.abbreviation_match("What is a CGM in Python?")  # "python" never does
+    assert not retriever.abbreviation_match("What is diabetes?")  # no abbreviation at all

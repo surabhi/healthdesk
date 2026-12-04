@@ -4,6 +4,7 @@ import json
 import re
 import sqlite3
 import threading
+from collections.abc import Iterable
 from functools import cached_property
 from pathlib import Path
 
@@ -66,6 +67,36 @@ def diverse_top(order: list[int], topic_of: dict[int, str], k: int, cap: int) ->
 # WHO CALLS: Retriever.names.
 def strong_alias(name: str) -> bool:
     return " " in name.strip() or sum(c.isupper() for c in name) >= 2
+
+
+# An abbreviation defined in parentheses in the corpus: "estimated glomerular filtration rate (eGFR)".
+ABBR_DEF = re.compile(r"\(([A-Za-z][A-Za-z0-9-]{1,9})\)")
+WORD = re.compile(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*")
+
+
+# WHAT: The abbreviations the corpus defines in parentheses (2+ capitals, as strong_alias), minus any
+#       the corpus also uses as a lowercase word ("ALL", "ART", "PET", "SAD": ordinary English).
+# WHY:  Review item 5: "What is eGFR?" scored cosine 0.58 and was refused, although Diabetes and
+#       Kidney Disease defines eGFR. A bare abbreviation gives the embedding little to go on, but a
+#       term MedlinePlus itself defines is as much a name as a topic title, so it gets the same rescue.
+# WHO CALLS: Retriever.abbreviations.
+def defined_abbreviations(texts: Iterable[str]) -> set[str]:
+    found: set[str] = set()
+    lower_words: set[str] = set()
+    for text in texts:
+        found.update(m for m in ABBR_DEF.findall(text) if sum(c.isupper() for c in m) >= 2)
+        lower_words.update(re.findall(r"\b[a-z][a-z0-9-]*\b", text))
+    return {a for a in found if a.lower() not in lower_words}
+
+
+# WHAT: The words of the question that are one of `abbreviations`: any case for 4+ characters
+#       ("egfr"), exact case for 2-3 ("MAC" but not "mac", "ER" but not "er").
+# WHY:  Short abbreviations collide with everyday words and names (a Mac, -er verbs); long ones rarely do.
+# WHO CALLS: Retriever.abbreviation_match.
+def find_abbreviations(question: str, abbreviations: set[str]) -> list[str]:
+    long_ = {a.lower() for a in abbreviations if len(a) >= 4}
+    short = {a for a in abbreviations if len(a) < 4}
+    return [w for w in WORD.findall(question) if w.lower() in long_ or w in short]
 
 
 # WHAT: The retrieval floor: is this question covered well enough to call Claude?
@@ -138,9 +169,33 @@ class Retriever:
                     out.append((name.lower(), r["id"]))
         return sorted(out, key=lambda x: -len(x[0]))
 
+    @cached_property
+    def abbreviations(self) -> set[str]:
+        """The abbreviations this index defines (defined_abbreviations), for abbreviation_match."""
+        return defined_abbreviations(t for (t,) in self.db.execute("SELECT text FROM chunks"))
+
     def title_match(self, question: str) -> bool:
         q = f" {re.sub(r'[^a-z0-9]+', ' ', question.lower())} "
         return any(f" {re.sub(r'[^a-z0-9]+', ' ', n).strip()} " in q for n, _ in self.names)
+
+    # WHAT: True if the question uses an abbreviation the corpus defines, and one chunk containing that
+    #       abbreviation also contains every other content word of the question.
+    # WHY:  Review item 5 ("What is eGFR?", cosine 0.58). The co-occurrence test keeps out questions
+    #       that borrow a medical abbreviation for something else ("What is PANDAS in Python?",
+    #       "What is a PPO in sales?", cosine 0.54-0.58): "python" and "sales" never appear with them.
+    #       Tuned on dev.toml and scratch probes; checked on the held-out evals/abbrev.toml.
+    # WHO CALLS: Retriever._search, as a name match for passes_floor.
+    def abbreviation_match(self, question: str) -> bool:
+        found = find_abbreviations(question, self.abbreviations)
+        if not found:
+            return False
+        stems = {a.lower() for a in found}
+        others = [w for w in (fts_query(question) or "").split(" OR ") if w.strip('"') not in stems]
+        for a in dict.fromkeys(stems):
+            q = " AND ".join([f'"{a}"', *others])
+            if self.db.execute("SELECT 1 FROM chunks_fts WHERE chunks_fts MATCH ? LIMIT 1", (q,)).fetchone():
+                return True
+        return False
 
     def bm25(self, question: str, n: int = config.CANDIDATES) -> list[int]:
         q = fts_query(question)
@@ -173,7 +228,7 @@ class Retriever:
     # WHAT: The top-k chunks for a question in one of three modes, plus the retrieval-floor decision.
     # WHY:  bm25 and vector modes exist for the ablation in `healthdesk eval`; ask always uses hybrid.
     #       The floor (docs/PLAN.md §7, passes_floor): a question is "covered" if the best cosine
-    #       reaches MIN_COSINE, or it names a topic (title or strong alias) and the cosine reaches
+    #       reaches MIN_COSINE, or it names a topic (title, strong alias or defined abbreviation) and the cosine reaches
     #       TITLE_RESCUE_MIN_COSINE; otherwise ask answers "not covered" without calling Claude.
     # WHO CALLS: answer.ask, main.cmd_search, evals.
     def search(self, question: str, mode: str = "hybrid", k: int = config.TOP_K) -> Retrieval:
@@ -205,6 +260,6 @@ class Retriever:
             for i in picked
         ]
         best = max(cos.values()) if cos else None
-        tm = self.title_match(question)
+        tm = self.title_match(question) or self.abbreviation_match(question)
         covered = bool(hits) and passes_floor(best, tm, bool(b))
         return Retrieval(query=question, mode=mode, hits=hits, best_cosine=best, title_match=tm, covered=covered)

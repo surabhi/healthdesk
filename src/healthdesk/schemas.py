@@ -59,7 +59,7 @@ class Retrieval(BaseModel):
     mode: str
     hits: list[Hit]
     best_cosine: float | None
-    title_match: bool  # a topic title or alias appears in the question
+    title_match: bool  # a topic title, strong alias or defined abbreviation appears in the question
     covered: bool  # passed the retrieval floor
 
 
