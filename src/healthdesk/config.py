@@ -1,12 +1,26 @@
 """Paths and tunable settings, in one place."""
 
 import os
+from importlib.resources import files
 from pathlib import Path
 
-# WHAT: The project root (the folder with pyproject.toml). HEALTHDESK_HOME overrides it (used by tests).
-# WHY:  Everything the tool writes (index, raw downloads, saved answers) lives under the project, so
-#       it is easy to find and delete.
-ROOT = Path(os.environ.get("HEALTHDESK_HOME", Path(__file__).resolve().parents[2]))
+_SOURCE_ROOT = Path(__file__).resolve().parents[2]
+
+
+# WHAT: The folder for everything healthdesk writes (index, raw downloads, saved answers):
+#       HEALTHDESK_HOME if set; else the source checkout when running from one (an editable install,
+#       where data/ sits next to pyproject.toml); else a per-user data folder.
+# WHY:  ROOT used to be parents[2] only, which under a normal `pip install` is site-packages/.., not a
+#       place to write to (docs/ADVERSARIAL_REVIEW.md O7). One folder keeps the data easy to find and delete.
+def _root() -> Path:
+    if home := os.environ.get("HEALTHDESK_HOME"):
+        return Path(home)
+    if (_SOURCE_ROOT / "pyproject.toml").exists() and (_SOURCE_ROOT / "src" / "healthdesk").is_dir():
+        return _SOURCE_ROOT
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "healthdesk"
+
+
+ROOT = _root()
 DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 MODELS_DIR = DATA_DIR / "models"
@@ -14,8 +28,9 @@ DB_PATH = DATA_DIR / "healthdesk.sqlite"
 # Vectors plus the build id of the index they belong to (np.savez); see index.build and Retriever.
 EMB_PATH = DATA_DIR / "embeddings.npz"
 OUTPUT_DIR = ROOT / "output"
-PROMPTS_DIR = ROOT / "prompts"
-EVALS_DIR = ROOT / "evals"
+# The prompts ship inside the package, so they are found from any kind of install (review O7).
+PROMPTS_DIR = files("healthdesk") / "prompts"
+EVALS_DIR = _SOURCE_ROOT / "evals"  # the eval suite runs from a source checkout only
 
 # Source
 XML_INDEX_URL = "https://medlineplus.gov/xml.html"

@@ -1,7 +1,7 @@
 # Calibration set for the faithfulness judge (evals/faithfulness.py, docs/ADVERSARIAL_REVIEW.md I1).
 # Each item is a claim with known label against real MedlinePlus chunk text (some trimmed). The judge
 # runs on these before it scores real answers, so its agreement rate is in every faithfulness report.
-# Written 2026-12-04 by Claude; labels follow prompts/judge.md. The two `definition` items were
+# Written 2026-12-04 by Claude; labels follow src/healthdesk/prompts/judge.md. The two `definition` items were
 # added with I2 (allowed bracketed definitions), after the first calibration run. Items with note = "real" came from
 # actual healthdesk answers in the review.
 

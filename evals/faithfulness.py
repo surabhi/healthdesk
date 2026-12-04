@@ -1,6 +1,6 @@
 """Faithfulness eval: does each claim in an answer follow from the sources it cites?
 
-Code splits an answer into claims; one `claude -p` judge call (Haiku, no tools, prompts/judge.md)
+Code splits an answer into claims; one `claude -p` judge call (Haiku, no tools, src/healthdesk/prompts/judge.md)
 labels every claim supported / partial / unsupported / meta. Cited claims are judged only against
 their cited chunks; uncited claims against all the chunks the answerer saw. The judge first runs on
 evals/judge_calibration.toml (claims with known labels), so every report says how far to trust it.

@@ -47,9 +47,11 @@ Needs Python 3.12 and the `claude` CLI, logged in.
 
 ```bash
 cd healthdesk
-python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+make install                      # = python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/healthdesk refresh      # ~6 min on an older Intel Mac (embedding is most of it); downloads ~5 MB data + ~65 MB model once
 ```
+
+In a source checkout, the index and saved answers go in `data/` and `output/` next to `pyproject.toml`. From a normal (non-editable) install they go in `~/.local/share/healthdesk/` (or `$XDG_DATA_HOME/healthdesk`); set `HEALTHDESK_HOME` to choose another folder. `eval` needs a source checkout.
 
 To reproduce the eval numbers exactly, install the pinned versions instead: `.venv/bin/pip install -r requirements.lock && .venv/bin/pip install -e . --no-deps`.
 
@@ -62,9 +64,9 @@ To reproduce the eval numbers exactly, install the pinned versions instead: `.ve
 .venv/bin/healthdesk eval                                          # retrieval metrics (no Claude)
 .venv/bin/healthdesk eval --set test                               # held-out set (default: --set dev, the tuning set)
 .venv/bin/healthdesk eval --set realistic --answers               # how much of an everyday question mix gets answered
-.venv/bin/healthdesk eval --answers                                # + one Sonnet answer per question (~2.5 min)
+.venv/bin/healthdesk eval --answers                                # + one Sonnet answer per question, 4 at a time (--jobs N)
 .venv/bin/healthdesk eval --faithfulness                           # + answers, judged claim by claim (Haiku; ~3 min)
-.venv/bin/pytest                                                   # unit tests (no network, no Claude)
+make check                                                         # ruff + mypy + unit tests (no network, no Claude), as CI runs
 ```
 
 Run `refresh` now and then: MedlinePlus publishes new files Tuesday–Saturday, and answers warn when the index is more than 30 days old.
@@ -127,7 +129,7 @@ The model reports `coverage` as `full`, `partial` or `none`, rather than a yes/n
 All 20 matched their expectation, though 7 were marked "either outcome is fine". The useful number is the split: only 6 of 20 got a full answer. Most everyday questions get a partial answer, because the Health Topics pages explain conditions rather than specific medicines, symptoms or test results. See "What it can't answer" below.
 
 **Faithfulness** (`healthdesk eval --faithfulness`, one extra Haiku call per answer):
-- **How it works:** code splits each answer into claims. A judge (`claude -p --model haiku`, no tools, `prompts/judge.md`) labels each claim:
+- **How it works:** code splits each answer into claims. A judge (`claude -p --model haiku`, no tools, `src/healthdesk/prompts/judge.md`) labels each claim:
   - *supported*
   - *definition*: supported, plus an allowed bracketed explanation of a term
   - *partial*: adds something not allowed
@@ -179,7 +181,7 @@ In the realistic mix above, 6 of 20 questions got a full answer, 12 a partial on
 
 ```
 src/healthdesk/   download, parse, chunk, index, retrieve, answer, safety (911/988 line), cite_check, run (claude -p), main (CLI)
-prompts/          answerer.md (the system prompt), judge.md (the faithfulness judge, eval only)
+  prompts/        answerer.md (the system prompt), judge.md (the faithfulness judge, eval only); shipped with the package
 evals/            dev.toml (tuning), test.toml (held out), realistic.toml (everyday mix), run_eval.py, faithfulness.py + judge_calibration.toml, results/ (gitignored)
 tests/            unit tests + a 15-topic real-data fixture
 data/, output/    gitignored: index, model cache, raw downloads, answers saved with --save

@@ -14,7 +14,7 @@ from . import config
 
 
 def prompt_hash(name: str) -> str:
-    """First 10 hex chars of the SHA-256 of prompts/<name>: changes whenever the prompt changes."""
+    """First 10 hex chars of the SHA-256 of src/healthdesk/prompts/<name>: changes whenever the prompt changes."""
     return hashlib.sha256((config.PROMPTS_DIR / name).read_bytes()).hexdigest()[:10]
 
 

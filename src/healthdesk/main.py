@@ -66,6 +66,8 @@ def cmd_ask(args) -> int:
 
 
 def cmd_eval(args) -> int:
+    if not config.EVALS_DIR.is_dir():
+        raise RuntimeError("`healthdesk eval` runs from a source checkout (it needs the evals/ folder).")
     sys.path.insert(0, str(config.EVALS_DIR))
     from run_eval import run  # type: ignore[import-not-found]  # evals/run_eval.py, not part of the package
 

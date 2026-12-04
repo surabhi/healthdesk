@@ -35,7 +35,7 @@ ANSWER_SCHEMA = {
 
 
 # WHAT: The `claude -p` command line for one structured call: a prompt, a system prompt from
-#       prompts/, a JSON schema for the reply, a model and a budget.
+#       src/healthdesk/prompts/, a JSON schema for the reply, a model and a budget.
 # WHY:  --tools "" gives the model no tools at all: it can only read what we send (the retrieved
 #       sources), which is the point of grounded generation. --strict-mcp-config with no --mcp-config
 #       loads no MCP servers; --setting-sources project stops the user's own settings, hooks and
@@ -74,7 +74,7 @@ def command(prompt: str, system_name: str, schema: dict, model: str, budget: str
 
 
 def build_command(question: str, model: str = config.ANSWER_MODEL, note: str = "") -> list[str]:
-    """The answerer's command: prompts/answerer.md, ANSWER_SCHEMA, Sonnet. `note` is extra guidance from
+    """The answerer's command: answerer.md, ANSWER_SCHEMA, Sonnet. `note` is extra guidance from
     code (the safety banner, safety.MODEL_NOTE), added after the question."""
     prompt = f"Question: {question}\n\nAnswer it using only the sources on stdin." + (f"\n\n{note}" if note else "")
     return command(prompt, "answerer.md", ANSWER_SCHEMA, model, config.MAX_BUDGET_USD)
