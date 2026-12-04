@@ -143,7 +143,14 @@ All 20 matched their expectation, though 7 were marked "either outcome is fine".
   - *meta*: about coverage, a redirect, or 911
 
   Cited claims are judged only against the chunks they cite.
-- **Calibration:** before scoring, the judge runs on 14 claims with known labels (`evals/judge_calibration.toml`). It agrees on 14 of 14. The rule that "other safety advice is not meta" was added after its first run missed "don't drive yourself", so this checks the rule rather than proving it independently.
+- **Calibration:** before scoring, the judge runs on 25 claims with known labels (`evals/judge_calibration.toml`). It agrees on 24 of 25.
+  - The first 14 were written for the purpose. The rule that "other safety advice is not meta" was added after the first run missed "don't drive yourself", so those check the rule rather than prove it independently.
+  - The other 11 are real claims from healthdesk answers, with their real source text (review item 8). The judge agrees on 10. The miss is lenient: it accepted "A burning feeling in the chest is **often** heartburn", although the sources don't say how often.
+  - These labels were made by Claude (Opus), blind to the judge's verdicts, not by a human.
+- **Hand check of the judge** (review item 8): 50 claims from 15 fresh dev answers, sampled at random and labelled blind.
+  - Every real claim the judge called supported (39 of 39) was supported.
+  - 4 of its 6 partial or unsupported verdicts across all 273 claims were real (added "often" or "common", a widened scope). The other 2 were judge errors.
+  - The check found two problems, both fixed. The judge didn't see the question, so it called "Yes, they can be." unsupported; it now gets the question as context. Bold sub-headings ("**Symptoms**") were counted as claims (5 of the 50); the claim splitter now skips them, which lowers every claim count.
 
 | Set | Factual claims | Supported (incl. allowed definitions) | Partial | Unsupported | Cited claims backed by their cited chunks |
 |---|---|---|---|---|---|

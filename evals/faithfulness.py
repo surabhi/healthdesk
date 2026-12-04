@@ -42,9 +42,10 @@ JUDGE_SCHEMA = {
 }
 
 
-def judge_input(sources: list[str], claims: list[dict]) -> str:
-    """The judge's stdin: the numbered sources, then the numbered claims with their citations."""
-    parts = ["<sources>"]
+def judge_input(sources: list[str], claims: list[dict], question: str = "") -> str:
+    """The judge's stdin: the question (context only), the numbered sources, then the numbered claims."""
+    parts = [f"<question>{question}</question>", ""] if question else []
+    parts += ["<sources>"]
     for i, text in enumerate(sources, 1):
         parts += [f"[C{i}]", text, ""]
     parts += ["</sources>", "", "<claims>"]
@@ -57,10 +58,11 @@ def judge_input(sources: list[str], claims: list[dict]) -> str:
 
 
 # WHAT: Judges every claim in one answer with one Haiku call; returns the claims with a label added.
+#       The question goes along for context only, so "Yes, they can be." can be judged (review item 8).
 # WHY:  One call per answer (not per claim) keeps the cost to ~1 small call per question. The reply
 #       is checked against the claim list so a skipped or renumbered verdict fails loudly.
 # WHO CALLS: judge_many, calibrate.
-def judge_answer(sources: list[str], claims: list[dict]) -> list[dict]:
+def judge_answer(sources: list[str], claims: list[dict], question: str = "") -> list[dict]:
     if not claims:
         return []
     cmd = command(
@@ -70,7 +72,7 @@ def judge_answer(sources: list[str], claims: list[dict]) -> list[dict]:
         config.JUDGE_MODEL,
         config.JUDGE_BUDGET_USD,
     )
-    out = call_json(cmd, judge_input(sources, claims))
+    out = call_json(cmd, judge_input(sources, claims, question))
     JUDGE_MODELS.update(out.get("_models", []))
     verdicts = out["verdicts"]
     if [v["n"] for v in verdicts] != list(range(1, len(claims) + 1)):
@@ -81,7 +83,7 @@ def judge_answer(sources: list[str], claims: list[dict]) -> list[dict]:
     ]
 
 
-def judge_many(items: list[tuple[list[str], list[dict]]]) -> list[list[dict] | str]:
+def judge_many(items: list[tuple[list[str], list[dict], str]]) -> list[list[dict] | str]:
     """Judges many answers in parallel; a failed judge call becomes its error message."""
 
     def one(item):
@@ -100,7 +102,7 @@ def judge_many(items: list[tuple[list[str], list[dict]]]) -> list[list[dict] | s
 def calibrate() -> tuple[list[str], int, int]:
     items = tomllib.loads((config.EVALS_DIR / "judge_calibration.toml").read_text())["c"]
     claims = [[{"text": c["claim"], "cites": c["cites"]}] for c in items]
-    results = judge_many([(c["sources"], cl) for c, cl in zip(items, claims, strict=True)])
+    results = judge_many([(c["sources"], cl, c.get("question", "")) for c, cl in zip(items, claims, strict=True)])
     agree = 0
     wrong = []
     for c, res in zip(items, results, strict=True):
@@ -134,7 +136,7 @@ def report(answered: list[tuple[str, list[str], str]]) -> list[str]:
     cal_lines, _, _ = calibrate()
     lines += cal_lines
     splits = [split_claims(text) for _, _, text in answered]
-    judged = judge_many([(src, cl) for (_, src, _), cl in zip(answered, splits, strict=True)])
+    judged = judge_many([(src, cl, q) for (q, src, _), cl in zip(answered, splits, strict=True)])
     totals: Counter = Counter()
     cited_total = cited_ok = uncited_total = uncited_ok = 0
     rows = [

@@ -22,6 +22,10 @@ META = re.compile(
 )
 
 
+# A short line that is all bold and doesn't end a sentence: a sub-heading the model wrote.
+BOLD_HEADING = re.compile(r"\*\*(?:(?!\*\*)\S+\s*){1,6}\*\*:?|\*\*(?:(?!\*\*)\S+\s*){1,6}:\*\*")
+
+
 @dataclass
 class CiteReport:
     text: str  # the answer: citations normalised to [C1][C2], invalid ids and self-written links removed
@@ -60,8 +64,8 @@ def remove_links(text: str) -> tuple[str, int]:
 # WHAT: Splits an answer into claims: one per sentence or list item, each with the ids it cites.
 # WHY:  One splitter for the uncited count here and the faithfulness judge (evals/faithfulness.py), so
 #       both count the same things. Citations written after the period ("... months). [C2]") are
-#       moved inside first, so they stay with their own sentence; headings and fragments under 3
-#       words are skipped.
+#       moved inside first, so they stay with their own sentence; headings (# or a short all-bold
+#       line) and fragments under 3 words are skipped.
 # WHO CALLS: check; evals/faithfulness.py.
 def split_claims(answer: str) -> list[dict]:
     text = re.sub(r"([.!?])\s*((?:\[C\d+\])+)", r" \2\1", normalise_citations(answer))
@@ -70,6 +74,8 @@ def split_claims(answer: str) -> list[dict]:
         line = line.strip()
         if not line or line.startswith("#"):
             continue
+        if BOLD_HEADING.fullmatch(re.sub(r"^(?:[-*]|\d+\.)\s+", "", line)):
+            continue  # "**Symptoms**", "**How they differ:**": a sub-heading, not a claim (review item 8)
         line = re.sub(r"^(?:[-*]|\d+\.)\s+", "", line).replace("**", "")
         for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"(])", line):
             s = s.strip()

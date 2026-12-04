@@ -297,7 +297,7 @@ Built in phases 0–4, one local git commit per phase.
 
 **Faithfulness judge (review I1, 2026-12-04):** `evals/faithfulness.py`. LLM-judge scoring, which §0 had left out of the MVP, was brought back because it is the core RAG metric.
 - **How it works:** code splits each answer into claims. One Haiku `claude -p` call per answer (no tools, `prompts/judge.md`, JSON schema) labels each claim supported / partial / unsupported / meta. Cited claims are judged against their cited chunks only, uncited claims against everything the answerer saw. It runs in the eval only, never at ask time.
-- **Calibration:** 11/12 on `evals/judge_calibration.toml`.
+- **Calibration:** 11/12 on `evals/judge_calibration.toml` (24/25 after review item 8 added 11 real claims; see the README).
 - **Results (one run):** dev 96% of 458 factual claims supported; held-out 92% of 428 supported, 7% partial, 5 unsupported. Of the 6 claims labelled unsupported (both sets), 4 were real on hand check and 2 were judge errors.
 
 **Safety line and grounding rules (review I3, I2, 2026-12-04):**

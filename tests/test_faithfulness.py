@@ -45,3 +45,19 @@ def test_calibration_set_is_valid():
     assert {c["expect"] for c in items} == set(LABELS)  # every label is exercised
     for c in items:
         assert all(int(i[1:]) <= len(c["sources"]) for i in c["cites"])
+
+
+def test_judge_input_gives_the_question_for_context():
+    out = judge_input(["chunk"], [{"text": "Yes, they can be.", "cites": []}], "Are symptoms different in women?")
+    assert out.startswith("<question>Are symptoms different in women?</question>")
+    assert "<question>" not in judge_input(["chunk"], [{"text": "x y z.", "cites": []}])
+
+
+def test_calibration_citations_point_at_their_sources():
+    # each item numbers its own sources from C1; a cite past the end made the judge say "unsupported"
+    import tomllib
+
+    from healthdesk import config
+
+    for c in tomllib.loads((config.EVALS_DIR / "judge_calibration.toml").read_text())["c"]:
+        assert all(1 <= int(x[1:]) <= len(c["sources"]) for x in c["cites"]), c["claim"]

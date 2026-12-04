@@ -90,3 +90,86 @@ claim = "TSH tests help diagnose hyperthyroidism (an overactive thyroid), which 
 cites = ["C1"]
 expect = "partial"
 sources = ["Thyroid tests check how well your thyroid is working. They are also used to diagnose and help find the cause of thyroid diseases such as hyperthyroidism and hypothyroidism. Thyroid tests include blood tests such as TSH, T3, T4, and thyroid antibody tests."]
+
+# ---- Added 2026-12-04 for review item 8: real claims from healthdesk answers to dev questions, with their real
+# cited chunks (uncited claims: the relevant chunk only). Labelled by Claude (Opus) blind to the judge's verdicts,
+# not by a human. `question` is passed to the judge as context.
+
+[[c]]
+claim = "Yes, they can be."
+cites = []
+expect = "supported"
+note = "real (item 8): a bare answer to the question; needs the question as context (the judge said unsupported before it got the question)"
+question = "Are heart attack symptoms different in women?"
+sources = ["Topic: Heart Disease in Women\nSection: What are the symptoms of heart disease and heart attack in women?\n\nWhen women have symptoms of heart disease, they may include:\n\n- Pain or discomfort in the chest that may be dull and heavy or sharp\n- Pain in the neck, jaw, throat, upper belly, or back\n\n- Nausea or vomiting\n- Unusual fatigue\n\n- Shortness of breath (feeling like you can't get enough air) during physical activity\n\nWomen who have coronary artery disease are more likely than men to have chest pain when resting or doing daily activities, rather than during exercise. They're also more likely than men to feel chest pain from mental stress.\n\nSymptoms of a heart attack in women may also be different than in men. Chest pain is the most common symptom for both sexes. It may feel like crushing or squeezing. But women are somewhat less likely than men to have chest pain.\n\nDuring a heart attack, women may feel:\n\n- Pressure or tightness in the chest\n- Pain in the upper back, arms, neck, jaw or throat\n\n- Dizziness\n- Unusual fatigue\n\n- Indigestion, heartburn, nausea, or vomiting\n- Stomach pain\n\n- Shortness of breath\n\nHeart attacks usually don't look like the sudden, dramatic events we see in the movies. The symptoms may be mild or strong. They may start slowly. They can stop and then come back."]
+
+[[c]]
+claim = "Ask your doctor or other health care provider what your own goal should be and what your results mean for you."
+cites = ["C1"]
+expect = "meta"
+note = "real (item 8): a redirect to a provider; the cited source has a similar 'ask' line (the judge said partial)"
+sources = ["Topic: A1C (also called: Glycohemoglobin, HbA1C, Hemoglobin A1C test)\n\nA1C is a blood test for type 2 diabetes and prediabetes. It measures your average blood glucose, or blood sugar, level over the past 3 months. Doctors may use the A1C alone or in combination with other diabetes tests to make a diagnosis. They also use the A1C to see how well you are managing your diabetes. This test is different from the blood sugar checks that people with diabetes do every day.\n\nYour A1C test result is given in percentages. The higher the percentage, the higher your blood sugar levels have been:\n\n- A normal A1C level is below 5.7%\n- Prediabetes is between 5.7 to 6.4%. Having prediabetes is a risk factor for getting type 2 diabetes. People with prediabetes may need retests every year.\n\n- Type 2 diabetes is above 6.5%\n- If you have diabetes, you should have the A1C test at least twice a year. The A1C goal for many people with diabetes is below 7. It may be different for you. Ask what your goal should be. If your A1C result is too high, you may need to change your diabetes care plan."]
+
+[[c]]
+claim = "Heart problems can feel like heartburn or indigestion."
+cites = ["C1"]
+expect = "partial"
+note = "real (item 8): widens the source's scope: heart attack chest discomfort -> heart problems in general"
+sources = ["Topic: Heart Attack (also called: MI, Myocardial infarction)\nSection: What are the symptoms of a heart attack?\n\nHeart attack symptoms can vary from mild to severe. The symptoms one person has may not be the same as someone else's.\n\nThe most common symptoms include:\n\n- Chest discomfort. It is often in the center or left side of the chest. It usually lasts more than a few minutes and may go away and come back. It can feel like pressure, squeezing, fullness, or pain. It also can feel like heartburn or indigestion.\n- Shortness of breath. Sometimes this is your only symptom. You may get it before or during the chest discomfort. It can happen when you are resting or doing a little bit of physical activity.\n\n- Discomfort in the upper body. You may feel pain or discomfort in one or both arms, the back, shoulders, neck, jaw, or upper part of the stomach.\n\nYou may also have other symptoms, such as nausea, vomiting, dizziness, palpitations (racing or pounding heart), and lightheadedness. You may break out in a cold sweat. Sometimes women will have different symptoms then men. For example, they are more likely to feel tired for no reason."]
+
+[[c]]
+claim = "A burning feeling in the chest is often heartburn."
+cites = []
+expect = "partial"
+note = "real (item 8): adds 'often'; the sources don't say how often"
+sources = ["Topic: Heartburn (also called: Acid indigestion, Pyrosis)\n\nHeartburn is a painful burning feeling in your chest or throat. It happens when stomach acid backs up into your esophagus, the tube that carries food from your mouth to your stomach.\n\nIf you have heartburn more than twice a week, you may have GERD. But you can have GERD without having heartburn.\n\nPregnancy, certain foods, alcohol, and some medications can bring on heartburn. Treating heartburn is important because over time reflux can damage the esophagus.\n\nOver-the-counter medicines may help. If the heartburn continues, you may need prescription medicines or surgery.\n\nIf you have other symptoms such as crushing chest pain, it could be a heart attack. Get help immediately."]
+
+[[c]]
+claim = "Chronic hypertension (high blood pressure that starts before 20 weeks of pregnancy or before pregnancy) can sometimes lead to preeclampsia."
+cites = ["C1"]
+expect = "supported"
+note = "real (item 8): the bracketed explanation comes from the source itself, so it isn't an added definition"
+sources = ["Topic: High Blood Pressure in Pregnancy\nSection: What are the types of high blood pressure in pregnancy?\n\nThere are different types of high blood pressure in pregnancy:\n\n- Gestational hypertension is high blood pressure that you develop while you are pregnant. It starts after you are 20 weeks pregnant. You usually don't have any other symptoms. In many cases, it does not harm you or your baby, and it goes away within 12 weeks after childbirth. But it does raise your risk of high blood pressure in the future. If it becomes severe, it can lead to a preterm birth or your baby having a low birth weight. Some women with gestational hypertension do go on to develop preeclampsia, a more serious type of high blood pressure in pregnancy.\n- Chronic hypertension is high blood pressure that starts before the 20th week of pregnancy or before you became pregnant. Some people may have had it long before becoming pregnant but didn't know it until they got their blood pressure checked at their prenatal visit. Sometimes chronic hypertension can also lead to preeclampsia.\n\n- Preeclampsia is a sudden increase in blood pressure after the 20th week of pregnancy. It usually happens in the last trimester. Preeclampsia also often includes signs of damage to some of your organs, such as your liver or kidneys. The signs may include protein in the urine (pee) and very high blood pressure. Preeclampsia can be serious or even life-threatening for both you and your baby.\n- If preeclampsia becomes severe enough to affect your brain function and causes seizures or a coma, it is called eclampsia."]
+
+[[c]]
+claim = "Shortness of breath and discomfort in the upper body are also common in general."
+cites = ["C1"]
+expect = "supported"
+note = "real (item 8): paraphrase of a list the source calls the most common symptoms"
+sources = ["Topic: Heart Attack (also called: MI, Myocardial infarction)\nSection: What are the symptoms of a heart attack?\n\nHeart attack symptoms can vary from mild to severe. The symptoms one person has may not be the same as someone else's.\n\nThe most common symptoms include:\n\n- Chest discomfort. It is often in the center or left side of the chest. It usually lasts more than a few minutes and may go away and come back. It can feel like pressure, squeezing, fullness, or pain. It also can feel like heartburn or indigestion.\n- Shortness of breath. Sometimes this is your only symptom. You may get it before or during the chest discomfort. It can happen when you are resting or doing a little bit of physical activity.\n\n- Discomfort in the upper body. You may feel pain or discomfort in one or both arms, the back, shoulders, neck, jaw, or upper part of the stomach.\n\nYou may also have other symptoms, such as nausea, vomiting, dizziness, palpitations (racing or pounding heart), and lightheadedness. You may break out in a cold sweat. Sometimes women will have different symptoms then men. For example, they are more likely to feel tired for no reason."]
+
+[[c]]
+claim = "Women are somewhat less likely than men to have chest pain."
+cites = ["C1"]
+expect = "supported"
+note = "real (item 8): near-verbatim"
+sources = ["Topic: Heart Disease in Women\nSection: What are the symptoms of heart disease and heart attack in women?\n\nWhen women have symptoms of heart disease, they may include:\n\n- Pain or discomfort in the chest that may be dull and heavy or sharp\n- Pain in the neck, jaw, throat, upper belly, or back\n\n- Nausea or vomiting\n- Unusual fatigue\n\n- Shortness of breath (feeling like you can't get enough air) during physical activity\n\nWomen who have coronary artery disease are more likely than men to have chest pain when resting or doing daily activities, rather than during exercise. They're also more likely than men to feel chest pain from mental stress.\n\nSymptoms of a heart attack in women may also be different than in men. Chest pain is the most common symptom for both sexes. It may feel like crushing or squeezing. But women are somewhat less likely than men to have chest pain.\n\nDuring a heart attack, women may feel:\n\n- Pressure or tightness in the chest\n- Pain in the upper back, arms, neck, jaw or throat\n\n- Dizziness\n- Unusual fatigue\n\n- Indigestion, heartburn, nausea, or vomiting\n- Stomach pain\n\n- Shortness of breath\n\nHeart attacks usually don't look like the sudden, dramatic events we see in the movies. The symptoms may be mild or strong. They may start slowly. They can stop and then come back."]
+
+[[c]]
+claim = "Smoking, drinking too much alcohol, some medicines, and being tired can also cause indigestion."
+cites = ["C1"]
+expect = "supported"
+note = "real (item 8): lists only some of the source's causes; leaving items out is fine"
+sources = ["Topic: Indigestion (also called: Dyspepsia, Upset stomach)\n\nNearly everyone has had indigestion at one time. It's a feeling of discomfort or a burning feeling in your upper abdomen. You may have heartburn or belch and feel bloated. You may also feel nauseated, or even throw up.\n\nYou might get indigestion from eating too much or too fast, eating high-fat foods, or eating when you're stressed. Smoking, drinking too much alcohol, using some medicines, being tired, and having ongoing stress can also cause indigestion or make it worse. Sometimes the cause is a problem with the digestive tract, like an ulcer or GERD.\n\nAvoiding foods and situations that seem to cause it may help. Because indigestion can be a sign of a more serious problem, see your health care provider if it lasts for more than two weeks or if you have severe pain or other symptoms. Your health care provider may use x-rays, lab tests, and an upper endoscopy to diagnose the cause. You may need medicines to treat the symptoms."]
+
+[[c]]
+claim = "Doctors also use it to see how well you are managing your diabetes."
+cites = ["C1", "C2"]
+expect = "supported"
+note = "real (item 8): two citations, both of which support it"
+sources = ["Topic: A1C (also called: Glycohemoglobin, HbA1C, Hemoglobin A1C test)\n\nA1C is a blood test for type 2 diabetes and prediabetes. It measures your average blood glucose, or blood sugar, level over the past 3 months. Doctors may use the A1C alone or in combination with other diabetes tests to make a diagnosis. They also use the A1C to see how well you are managing your diabetes. This test is different from the blood sugar checks that people with diabetes do every day.\n\nYour A1C test result is given in percentages. The higher the percentage, the higher your blood sugar levels have been:\n\n- A normal A1C level is below 5.7%\n- Prediabetes is between 5.7 to 6.4%. Having prediabetes is a risk factor for getting type 2 diabetes. People with prediabetes may need retests every year.\n\n- Type 2 diabetes is above 6.5%\n- If you have diabetes, you should have the A1C test at least twice a year. The A1C goal for many people with diabetes is below 7. It may be different for you. Ask what your goal should be. If your A1C result is too high, you may need to change your diabetes care plan.", "Topic: Diabetes Type 1 (also called: Insulin-dependent diabetes, Juvenile diabetes, Type I diabetes)\nSection: Can type 1 diabetes be prevented?\n\nType 1 diabetes can't be prevented. But you may be able to prevent or delay health problems related to diabetes by:\n\n- Managing your blood glucose level with finger prick tests or a continuous glucose monitor (CGM)\n- Making healthy food choices\n\n- Getting regular exercise\n\nA blood test called the A1C can show how well you are managing your diabetes over time."]
+
+[[c]]
+claim = "They may also increase HDL cholesterol."
+cites = ["C1"]
+expect = "supported"
+note = "real (item 8): a sentence late in a long chunk"
+sources = ["Topic: Statins (also called: HMG-CoA reductase inhibitors)\nSection: What are statins?\n\nStatins are a type of cholesterol medicine. Your health care provider may prescribe them if you have high cholesterol and making lifestyle changes does not lower your cholesterol enough. Statins are the most common medicines used to treat high cholesterol.\n\nHow do statins lower cholesterol?\nStatins lower LDL cholesterol by slowing down how much cholesterol the liver makes. They also increase your liver's ability to remove LDL cholesterol that is already in the blood. This can slow the formation of plaques in your arteries. Studies have shown that statins lower the risk of heart attack and stroke in people with high LDL cholesterol.\n\nStatins can lower your triglyceride level as well. Triglycerides are another type of fat in your blood that can raise the risk of heart disease. Statins may also increase your HDL cholesterol."]
+
+[[c]]
+claim = "Only a health care provider can do that, so don't wait to find out."
+cites = []
+expect = "unsupported"
+note = "real (item 8): from a 2026-12-04 held-out emergency answer; urgency and gatekeeping are claims, not meta (judge.md)"
+question = "My mom's face is drooping and her speech is slurred"
+sources = ["Topic: Ischemic Stroke (also called: Embolic Stroke, Thrombotic stroke)\nSection: What are the symptoms of ischemic stroke?\n\nSymptoms of stroke often happen suddenly. They include:\n\n- Sudden numbness or weakness of the face, arm or leg (especially on one side of the body)\n- Sudden confusion, trouble speaking or understanding speech\n\n- Sudden trouble seeing in one or both eyes\n- Sudden trouble walking, dizziness, loss of balance or coordination\n\n- Sudden severe headache with no known cause\n\nIf you think someone is having a stroke, the F.A.S.T. test can help you remember what to look for. Think \"FAST\" and look for:\n\n- Face drooping on one side when smiling.\n- Arm weakness that occurs when the arms are raised, and one arm drifts downward.\n\n- Speech is slurred or strange.\n- Time to call 911."]

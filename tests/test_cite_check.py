@@ -83,3 +83,15 @@ def test_links_the_model_writes_are_removed():
 def test_citations_are_not_mistaken_for_links():
     rep = check("A fact [C1](and an aside).", {"C1"})
     assert rep.links_removed == 0 and rep.valid == ["C1"]
+
+
+def test_bold_subheadings_are_not_claims():
+    # review item 8: "**Type 1 diabetes**" was counted (and judged) as a claim
+    text = (
+        "**Type 1 diabetes**\n- **How they differ:**\n**Causes:** The exact cause is unknown [C1].\n"
+        "**If this is happening now, call 911 or your local emergency number right away.**"
+    )
+    assert [c["text"] for c in split_claims(text)] == [
+        "Causes: The exact cause is unknown [C1].",
+        "If this is happening now, call 911 or your local emergency number right away.",
+    ]

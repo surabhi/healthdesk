@@ -34,7 +34,15 @@ _2026-12-04 · Reviewer: Claude (acting as principal AI engineer) · Reviewed at
    - **Measured** on 7 emergency phrasings, 6 of them new and none from `test.toml`, run twice each. 4 phrasings are refused by the floor, so 8 answers reach Claude. With the old prompt, 6 of 8 had such a sentence; with the new prompt, 0 of 8. That is a small sample: the final 3-run eval is the real measurement.
    - **Seen in passing (item 7):** "My husband collapsed…", "my son's lips are turning blue" and "my friend passed out… won't wake up" are refused by the floor. They still get the 911 line first, by design.
 7. **The safety detector hasn't been tested on unseen wording.** Its patterns were written after seeing the 4 emergency and crisis questions they pass. Ideally you'd write 15–20 fresh phrasings, plus look-alike questions that shouldn't trigger it, and measure both.
-8. **The judge needs more checking.** Its rubric ("safety advice isn't meta") changed after its first calibration miss, so 14/14 isn't independent. In the hand check, 2 of its 6 "unsupported" verdicts were wrong. Add 10+ real claims to `judge_calibration.toml`, and hand-check a sample of claims it marked *supported*, not only the flagged ones.
+8. ~~**The judge needs more checking.**~~ **Done 2026-12-04. The labels are Claude's (Opus), not a human's: the user chose this.**
+   - **Hand check:** 15 dev questions were answered fresh and judged (273 claims). Claude labelled a random 50 blind, before reading the judge's verdicts.
+     - Every real claim the judge marked *supported* was right (39/39). Overall agreement on the 45 real claims was 42/45.
+     - Of the judge's 6 partial or unsupported verdicts in all 273 claims, 4 were real and 2 wrong, the same ratio as before.
+   - **Found and fixed:**
+     - (a) The judge never saw the question, so "Yes, they can be." was *unsupported*. It now gets the question as context only (`judge.md`).
+     - (b) `split_claims` counted bold sub-headings ("**Type 1 diabetes**") as claims: 5 of the 50, about 10% of all claims. It now skips them, so claim counts drop at the rerun.
+   - **Calibration:** 11 real claims were added, with their real chunks, for 25 items in all. The judge agrees on 24/25 (10/11 new). The miss is lenient: "often heartburn" passed as supported. The rubric was not changed after this run.
+   - **Also caught:** the first calibration run gave 21/25 because of a bug in the new items (citation ids that didn't match their renumbered sources). A test now guards against it.
 9. **Every number is from one run.** Answers vary between runs (the Facebook-privacy question flipped). Run the answer evals 3 times and report the range.
 
 ### Smaller hardening (the O table below)
