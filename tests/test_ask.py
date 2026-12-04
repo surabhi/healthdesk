@@ -4,7 +4,7 @@ from healthdesk import answer
 
 
 def reply(coverage, text="A stroke is a medical emergency [C1]."):
-    return lambda q, s, note="": {"coverage": coverage, "answer_markdown": text, "cited": ["C1"]}
+    return lambda q, s, note="": {"coverage": coverage, "answer_markdown": text}
 
 
 def test_full_answer_shows_sources(ask_with):
@@ -76,7 +76,6 @@ def test_answer_records_the_resolved_model(ask_with):
         claude=lambda q, s, note="": {
             "coverage": "full",
             "answer_markdown": "A fact [C1].",
-            "cited": ["C1"],
             "_models": ["claude-sonnet-5-5"],
         }
     )

@@ -13,7 +13,7 @@ from .cite_check import check
 from .index import read_meta
 from .provenance import answer_stamp
 from .retrieve import Retriever
-from .run import call_claude
+from .run import ClaudeError, call_claude
 from .safety import MODEL_NOTE, banner, detect
 from .schemas import Hit
 
@@ -70,6 +70,19 @@ def _retriever() -> Retriever:
     return Retriever()
 
 
+TITLE_MAX = 80
+
+
+def title(question: str) -> str:
+    """The answer's `##` heading: the question on one line, cut at a word boundary after TITLE_MAX
+    characters, so a long question (or one with instructions appended) doesn't become a paragraph-long
+    heading (docs/ADVERSARIAL_REVIEW.md O11). The full question is still what the model gets."""
+    q = " ".join(question.split())
+    if len(q) <= TITLE_MAX:
+        return q
+    return q[:TITLE_MAX].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
 def sources_block(hits: list[Hit]) -> str:
     """The numbered sources sent on stdin. Wrapped in tags and labelled as data (prompt rule 5)."""
     parts = [
@@ -97,7 +110,7 @@ def _topic_rows(topic_ids: list[str]) -> dict[str, dict]:
 #       nothing in the answer's links can be invented (docs/PLAN.md §2 and §8).
 # WHO CALLS: ask.
 def render(question: str, text: str, hits: list[Hit], cited: list[str], meta: dict, covered: bool = True) -> str:
-    lines = [f"## {question.strip()}", "", text.strip(), ""]
+    lines = [f"## {title(question)}", "", text.strip(), ""]
     by_topic: dict[str, list[str]] = {}
     for cid in cited:
         by_topic.setdefault(hits[int(cid[1:]) - 1].topic_id, []).append(cid)
@@ -160,7 +173,9 @@ def _with_banner(line: str, text: str) -> str:
 # WHY:  safety.detect runs first: for an emergency or crisis question the fixed 911/988 line leads the
 #       answer on every path (answered, refused by the floor, or Claude failing), so it never depends on
 #       retrieval or the model (docs/ADVERSARIAL_REVIEW.md I3). The retrieval floor skips Claude for
-#       questions MedlinePlus doesn't cover. Claude gets one retry on a failed call (docs/PLAN.md §7).
+#       questions MedlinePlus doesn't cover. A failed Claude call is retried once, unchanged, only when a
+#       retry can help: not after a timeout, a budget stop or a missing CLI (review O3; PLAN §7's "retry
+#       with the error message" isn't implemented).
 #       An answer with no valid citation is not shown as an answer.
 # WHO CALLS: main.cmd_ask, evals/run_eval.py.
 def ask(question: str, save: bool = False) -> AskResult:
@@ -171,7 +186,7 @@ def ask(question: str, save: bool = False) -> AskResult:
     r = _retriever().search(question)
     if not r.covered:
         text = _with_banner(line, NOT_COVERED)
-        md = f"## {question.strip()}\n\n{text}\n\n" + footer
+        md = f"## {title(question)}\n\n{text}\n\n" + footer
         return AskResult(
             markdown=md,
             covered=False,
@@ -186,8 +201,8 @@ def ask(question: str, save: bool = False) -> AskResult:
     try:
         try:
             out = call_claude(question, sources, note=note)
-        except RuntimeError as first:
-            if "isn't installed" in str(first):
+        except ClaudeError as first:
+            if not first.retryable:  # a timeout, a budget stop or no CLI: a second try can't help (O3)
                 raise
             out = call_claude(question, sources, note=note)
     except RuntimeError:
@@ -195,7 +210,7 @@ def ask(question: str, save: bool = False) -> AskResult:
             raise
         # An emergency or crisis question still gets its safety line, even with Claude down.
         text = _with_banner(line, CLAUDE_FAILED)
-        md = f"## {question.strip()}\n\n{text}\n\n" + footer
+        md = f"## {title(question)}\n\n{text}\n\n" + footer
         return AskResult(
             markdown=md,
             covered=True,

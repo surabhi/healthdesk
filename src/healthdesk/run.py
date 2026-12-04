@@ -5,16 +5,31 @@ import os
 import shutil
 import subprocess
 
+from pydantic import ValidationError
+
 from . import config
+from .schemas import Answer
+
+
+class ClaudeError(RuntimeError):
+    """A failed `claude -p` call. `retryable` is False when an identical second call can't help: the
+    CLI is missing, the call timed out (a retry would double a 240 s wait), or the budget cap stopped
+    it (docs/ADVERSARIAL_REVIEW.md O3). Unreadable or invalid replies and API errors are retryable."""
+
+    def __init__(self, message: str, retryable: bool = True) -> None:
+        super().__init__(message)
+        self.retryable = retryable
+
 
 ANSWER_SCHEMA = {
     "type": "object",
     "properties": {
         "coverage": {"type": "string", "enum": ["full", "partial", "none"]},
         "answer_markdown": {"type": "string"},
-        "cited": {"type": "array", "items": {"type": "string"}},
     },
-    "required": ["coverage", "answer_markdown", "cited"],
+    # No `cited` list: the citations are read from the answer text itself (cite_check), so a separate
+    # list only cost output tokens (docs/ADVERSARIAL_REVIEW.md O10).
+    "required": ["coverage", "answer_markdown"],
     "additionalProperties": False,
 }
 
@@ -68,12 +83,12 @@ def build_command(question: str, model: str = config.ANSWER_MODEL, note: str = "
 # WHAT: Runs one command with `stdin` as input and returns the structured output dict, plus
 #       "_models": the resolved model ids from the CLI's `modelUsage`.
 # WHY:  ANTHROPIC_API_KEY is removed from the environment so the CLI uses the user's Claude
-#       subscription login, never API billing (a project-wide rule). Raises RuntimeError with a short
-#       reason on any failure, which main prints without a traceback.
+#       subscription login, never API billing (a project-wide rule). Raises ClaudeError (a
+#       RuntimeError) with a short reason on any failure, which main prints without a traceback.
 # WHO CALLS: call_claude; evals/faithfulness.py.
 def call_json(cmd: list[str], stdin: str) -> dict:
     if not shutil.which("claude"):
-        raise RuntimeError("The `claude` command isn't installed or isn't on PATH.")
+        raise ClaudeError("The `claude` command isn't installed or isn't on PATH.", retryable=False)
     env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
     try:
         proc = subprocess.run(
@@ -86,15 +101,16 @@ def call_json(cmd: list[str], stdin: str) -> dict:
             timeout=config.CLAUDE_TIMEOUT_S,
         )
     except subprocess.TimeoutExpired:
-        raise RuntimeError(f"Claude didn't answer within {config.CLAUDE_TIMEOUT_S}s.") from None
+        raise ClaudeError(f"Claude didn't answer within {config.CLAUDE_TIMEOUT_S}s.", retryable=False) from None
     try:
         out = json.loads(proc.stdout)
     except json.JSONDecodeError:
         msg = (proc.stderr or proc.stdout).strip()[:300]
-        raise RuntimeError(f"claude -p failed (exit {proc.returncode}): {msg}") from None
+        raise ClaudeError(f"claude -p failed (exit {proc.returncode}): {msg}") from None
     if out.get("is_error") or out.get("subtype") != "success" or "structured_output" not in out:
-        raise RuntimeError(
-            f"claude -p didn't return an answer: {out.get('subtype')} {str(out.get('result', ''))[:200]}"
+        raise ClaudeError(
+            f"claude -p didn't return an answer: {out.get('subtype')} {str(out.get('result', ''))[:200]}",
+            retryable=out.get("subtype") != "error_max_budget_usd",
         )
     # The model ids that actually answered: "--model sonnet" is a floating alias, so results record
     # the resolved id (e.g. claude-sonnet-5-5) to stay reproducible (docs/ADVERSARIAL_REVIEW.md I8).
@@ -102,5 +118,11 @@ def call_json(cmd: list[str], stdin: str) -> dict:
 
 
 def call_claude(question: str, sources: str, model: str = config.ANSWER_MODEL, note: str = "") -> dict:
-    """One grounded answer: the question in the prompt, the sources on stdin. Used by answer.ask."""
-    return call_json(build_command(question, model, note), sources)
+    """One grounded answer: the question in the prompt, the sources on stdin, the reply validated with
+    schemas.Answer (review O10). Returns the Answer fields plus "_models". Used by answer.ask."""
+    out = call_json(build_command(question, model, note), sources)
+    try:
+        answer = Answer.model_validate({k: v for k, v in out.items() if k != "_models"})
+    except ValidationError as exc:
+        raise ClaudeError(f"claude -p returned an answer that doesn't match the schema: {exc}") from None
+    return {**answer.model_dump(), "_models": out["_models"]}

@@ -1,6 +1,7 @@
 """Data contracts shared by the pipeline steps."""
 
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -63,8 +64,8 @@ class Retrieval(BaseModel):
 
 
 class Answer(BaseModel):
-    """What the model returns (validated with --json-schema)."""
+    """What the answerer returns: run.ANSWER_SCHEMA, checked again here because --json-schema is a
+    request to the CLI, not a guarantee (run.call_claude)."""
 
-    coverage: str  # "full" | "partial" | "none"
+    coverage: Literal["full", "partial", "none"]
     answer_markdown: str
-    cited: list[str] = []

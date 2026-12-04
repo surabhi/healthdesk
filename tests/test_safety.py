@@ -55,8 +55,7 @@ def test_banner_leads_an_answered_emergency(ask_with):
     notes = []
     ask_with(
         claude=lambda q, s, note="": (
-            notes.append(note)
-            or {"coverage": "full", "answer_markdown": "A stroke is a medical emergency [C1].", "cited": ["C1"]}
+            notes.append(note) or {"coverage": "full", "answer_markdown": "A stroke is a medical emergency [C1]."}
         )
     )
     a = answer.ask("My mom's face is drooping and her speech is slurred", save=False)

@@ -67,7 +67,6 @@ def ask_with(monkeypatch):
                 lambda q, s, note="": {
                     "coverage": "full",
                     "answer_markdown": "A stroke is a medical emergency [C1].",
-                    "cited": ["C1"],
                 }
             ),
         )
