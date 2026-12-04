@@ -50,10 +50,12 @@ def _valid_zip(path: Path) -> bool:
 
 # WHAT: Downloads the newest available zip into data/raw/ (reusing it if already there), checks it is
 #       a valid zip with an XML file inside, and deletes all but the newest KEEP_RAW zips.
+#       `client` is for tests (an httpx.MockTransport).
 # WHO CALLS: main.cmd_refresh.
-def fetch_latest(log=print) -> tuple[Path, str]:
+def fetch_latest(log=print, client: httpx.Client | None = None) -> tuple[Path, str]:
     config.RAW_DIR.mkdir(parents=True, exist_ok=True)
-    with httpx.Client(timeout=60, follow_redirects=True, headers={"User-Agent": "healthdesk/0.1"}) as client:
+    client = client or httpx.Client(timeout=60, follow_redirects=True, headers={"User-Agent": "healthdesk/0.1"})
+    with client:
         for d in candidate_dates(client):
             dest = config.RAW_DIR / f"mplus_topics_compressed_{d}.zip"
             if dest.exists() and _valid_zip(dest):

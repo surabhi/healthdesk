@@ -4,7 +4,7 @@ VENV    ?= .venv
 BIN     := $(VENV)/bin
 SET     ?= dev
 
-.PHONY: help install test lint format typecheck check refresh eval eval-answers eval-faithfulness
+.PHONY: help install test test-slow lint format typecheck check refresh eval eval-answers eval-faithfulness
 
 help:            ## list the targets
 	@grep -E "^[a-z-]+:.*## " $(MAKEFILE_LIST) | sed "s/:.*## /\t/"
@@ -15,6 +15,9 @@ install:         ## create .venv and install the package with dev tools
 
 test:            ## offline tests (no Claude usage, no downloads)
 	$(BIN)/pytest -q
+
+test-slow:       ## the vector-path tests with the real embedding model (~10 s; first run downloads it)
+	$(BIN)/pytest -q -m slow
 
 lint:            ## ruff lint + format check
 	$(BIN)/ruff check .

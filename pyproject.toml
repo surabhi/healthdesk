@@ -27,6 +27,8 @@ packages = ["src/healthdesk"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not slow'"
+markers = ["slow: needs the real embedding model (~10 s; `make test-slow`)"]
 
 [tool.ruff]
 line-length = 120
