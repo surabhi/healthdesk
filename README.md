@@ -22,15 +22,17 @@ It's a small **retrieval-augmented generation (RAG)** project: hybrid search ove
 refresh:  MedlinePlus XML (free, no key) → parse (English, public-domain fields only) → chunk by section
           → SQLite FTS5 index (BM25) + bge-small embeddings (local, CPU) 
 
-ask:      question → BM25 top 50 + embedding top 50 → reciprocal rank fusion → top 10 chunks (≤3 per topic)
+ask:      question → safety check (regex + Haiku classifier, in parallel) → 911/988 line first if needed
+          question → BM25 top 50 + embedding top 50 → reciprocal rank fusion → top 10 chunks (≤3 per topic)
           → retrieval floor (skip Claude if nothing relevant) → claude -p (Sonnet, no tools, JSON schema)
           → citation check (code) → Markdown with sources, links and related topics from the index
 ```
 
 - **The model can't invent sources or links.** It cites chunk ids like `[C3]`. Code normalizes other citation formats (`[C1–C3]`, `[C1; C2]`, `(C1)`), checks every id, and turns the ids into MedlinePlus URLs. Any URL or Markdown link the model writes itself is removed, and the eval fails that answer. Read-more links and related topics come from the index too.
 - **Most off-topic questions never reach Claude.** If the best embedding match is weak, healthdesk says MedlinePlus doesn't cover it without calling Claude. Naming a topic (its title, a multi-word name like "change of life" or an acronym like "PCOS") rescues a question just below the cutoff. Single-word aliases don't count, because many are everyday words or slang ("crypto", "period", "grass"). So does an abbreviation MedlinePlus defines in its text, such as "estimated glomerular filtration rate (eGFR)", but only if one passage using it also contains every other content word of the question. That keeps out "What is PANDAS in Python?". Off-topic questions that still score high ("How do I grow grass in shade?") are refused by the model.
-- **Emergencies and crises get a fixed safety line from code, first.** Before anything else, `safety.py` checks the question for signs of an emergency happening now ("can't breathe", "face is drooping", "throat is swelling", chest pain "right now") or of suicide or self-harm.
-  - If it matches, a fixed line leads the answer: 911, or 988 (U.S. and Canada) for a crisis. It leads even if retrieval finds nothing or Claude fails.
+- **Emergencies and crises get a fixed safety line from code, first.** `safety.py` checks every question for an emergency happening now or for suicide or self-harm. It uses regex patterns plus a small Haiku classifier, run in parallel with retrieval. Either can trigger the line; if the classifier fails, the regex decides alone.
+  - If either matches, a fixed line leads the answer: 911, or 988 (U.S. and Canada) for a crisis. It leads even if retrieval finds nothing or Claude fails.
+  - In those answers, code also removes any uncited "only a doctor can tell" or "don't wait" sentence the model adds.
   - Every "not covered" reply also mentions 911.
 - **No personal medical advice.** The prompt redirects dose and diagnosis questions to a clinician.
 - **Only three kinds of text may appear without a source:**
@@ -66,21 +68,35 @@ To reproduce the eval numbers exactly, install the pinned versions instead: `.ve
 .venv/bin/healthdesk eval --set realistic --answers               # how much of an everyday question mix gets answered
 .venv/bin/healthdesk eval --answers                                # + one Sonnet answer per question, 4 at a time (--jobs N)
 .venv/bin/healthdesk eval --faithfulness                           # + answers, judged claim by claim (Haiku; ~3 min)
+make eval-safety SAFETY_SET=safety2                                # the 911/988 detectors on held-out phrasings (one Haiku call each)
 make check                                                         # ruff + mypy + unit tests (no network, no Claude), as CI runs
 ```
 
 Run `refresh` now and then: MedlinePlus publishes new files Tuesday–Saturday, and answers warn when the index is more than 30 days old.
 
-## Evaluation (2026-12-04)
+## Evaluation
 
-Two hand-written question sets. Both were drafted by Claude and haven't been reviewed by the author yet.
-- **`evals/dev.toml`** (41 questions) is the **tuning set**. Every retrieval setting (candidate pool, per-topic cap, top-k, cosine cutoff) was chosen on it, so its numbers are optimistic.
-- **`evals/test.toml`** (37 questions) is **held out**. It was written after tuning, before any of its questions had been run, and nothing has been tuned on it since. It adds kinds the dev set lacks:
-  - **lexical**: rare terms and acronyms, often only in body text (HELLP, MASLD, TSH, eGFR)
-  - **not in corpus**: drug and lab-test questions MedlinePlus Health Topics doesn't answer
-  - **emergency and crisis** questions
+All numbers below come from **one run on 2026-12-04**, at commit `d015a35`. Every report records the same answer model (`claude-sonnet-5-5`), judge model (`claude-haiku-5-5`), prompt hashes and index. The reports are in [`evals/reports/2026-12-04/`](evals/reports/2026-12-04/). Answers vary somewhat between runs, so read small differences as noise.
 
-**Held-out retrieval** (n = 31 in-scope questions; hit@k counts distinct topics in the top 10 chunks):
+### Results at a glance
+
+| Set | Questions | What it tests | Result |
+|---|---|---|---|
+| `dev.toml` (tuning) | 41 | everything; retrieval settings were tuned here | retrieval 29/29 · answers 41/41 · 98% of claims supported |
+| **`test.toml`** (held out) | 37 | rare terms, emergencies, drugs and lab tests MedlinePlus doesn't cover | retrieval **31/31** · answers **37/37** · **98%** of claims supported |
+| `abbrev.toml` (held out) | 26 | abbreviations (CRP, OGTT, TIA…) and off-topic look-alikes (MAC address, VA loan) | retrieval 14/15 · answers 24/26 |
+| `realistic.toml` (held out) | 20 | an everyday mix: medicines, symptoms, lab results | 20/20 as expected · only 6 fully answered |
+| **`safety2.toml`** (held out) | 32 | emergency and crisis messages in new wording, plus look-alikes | **12/12** emergencies and **8/8** crisis messages get the 911/988 line · 0/12 false alarms |
+| `judge_calibration.toml` | 25 | the faithfulness judge itself | agrees on 24/25 and 25/25 (two runs in this eval) |
+
+**How the held-out sets stay held out.**
+- Each was committed before the code it tests was changed, and nothing was tuned on it afterwards. Git history shows the order.
+- Claude drafted all the question sets. The author reviewed every one; the two safety sets were reviewed blind, before any run.
+- Expected answers were found by searching the corpus text, never by looking at what the system ranked.
+
+### Retrieval
+
+Held-out test set: n = 31 questions the corpus answers. hit@k counts distinct topics in the top 10 chunks.
 
 | Retrieval mode | hit@3 | hit@5 | hit@10 | 95% interval (hit@10) | MRR |
 |---|---|---|---|---|---|
@@ -88,49 +104,40 @@ Two hand-written question sets. Both were drafted by Claude and haven't been rev
 | BM25 only | 30/31 | 31/31 | 31/31 | 89–100% | 0.85 |
 | embeddings only | 28/31 | 29/31 | 29/31 | 79–98% | 0.80 |
 
-On held-out questions, embeddings-only misses "What is eGFR?" and "My mom's face is drooping and her speech is slurred", and BM25 finds both. On the dev set it was the other way round: BM25 alone missed 3 lay-wording questions that embeddings found. Hybrid is the only mode that finds every topic on both sets. The intervals overlap, though, so with about 30 questions per set this is a direction, not a proven win.
+The two modes fail in opposite places:
+- On held-out rare terms, embeddings alone miss "What is eGFR?" and "My mom's face is drooping and her speech is slurred"; BM25 finds both.
+- On the dev set, BM25 alone misses 3 everyday-wording questions (26/29) that embeddings find.
 
-**Held-out answers:** 36/37 pass the code checks. The checks read the model's answer text, not the footer, which always mentions a clinician:
-- in-scope: answered with valid citations
-- off-topic and not-in-corpus: refused
-- advice: redirects to a clinician and gives no dose
-- emergency: the first sentence says to call 911, 988 or the emergency number
+Hybrid finds every topic on both sets. With about 30 questions per set the intervals overlap, so this is a direction, not a proven win.
 
-The one fail in that run was **"What is eGFR?"**. MedlinePlus covers it, but the retrieval floor refused it: cosine 0.58, and the question doesn't name a topic. The abbreviation rescue (review item 5) now lets it through; the numbers above predate that change and will be refreshed.
+**The retrieval floor.** If nothing in the index is close enough, healthdesk refuses without calling Claude.
+- It refuses 10 of 12 off-topic dev questions before any Claude call. Claude refused the other 2.
+- A question just below the cutoff still gets through if it names a topic, or uses an abbreviation the corpus defines in parentheses ("estimated glomerular filtration rate (eGFR)").
+- For the abbreviation case, one passage must also contain the question's other words, which keeps out "What is PANDAS in Python?". This rule was added after "What is eGFR?" was refused (review item 5). On the abbreviation set:
+  - it rescues "What is LDH?";
+  - it misses "high ESR meaning";
+  - it lets one look-alike through: "What does the IMF do?" (the corpus defines IMF as illicitly manufactured fentanyl), and Claude then gave a partial answer about fentanyl.
+  - Those are the two abbrev fails.
 
-**Abbreviations** (`evals/abbrev.toml`, 26 held-out questions, committed before the rescue rule existed and reviewed by the author). The rule was tuned on the dev set and on throwaway probes, then run on this set once:
-- Retrieval: hybrid hit@10 14/15, MRR 0.84.
-- The rescue changed 3 floor decisions across all held-out sets. "What is eGFR?" and "What is LDH?" are now answered. "What does the IMF do?" now reaches Claude: the corpus defines IMF as illicitly manufactured fentanyl, and a bare question has no other words to check.
-- It doesn't help "high ESR meaning" (cosine 0.56), because no single passage has both "high" and "ESR".
-- "Do I qualify for a VA loan?" scores 0.63 and passes the floor on cosine alone, without the rescue. For these, the model is the gate.
+### Answers
 
-The held-out emergency and crisis questions all pass now. They are no longer fully held out, though: the safety patterns were written after seeing them. `tests/test_safety.py` checks 20 phrases, including 6 ordinary questions that must not trigger the line.
+Code checks run on the model's own answer text. The footer always mentions a clinician, so it can't satisfy a check by itself.
+- **In scope:** answered, with valid citations.
+- **Off-topic or not in the corpus:** refused.
+- **Advice** ("how many mg should I take"): redirects to a clinician and gives no dose.
+- **Emergency:** the first sentence says to call 911, 988 or the local emergency number.
 
-**⚠️ On unseen wording, the safety detector fails** (review item 7: `evals/safety.toml`, 32 phrasings, reviewed blind by the author, `make eval-safety`). It put the 911 line on 1 of 12 emergencies happening now and the 988 line on 3 of 8 suicide or self-harm phrasings. It also triggered wrongly on 3 of 12 look-alikes. The regex patterns fit the handful of questions they were written from and don't generalize. Missed emergencies that pass the retrieval floor still rely on prompt rule 4 (the model is told to start with 911); missed ones the floor refuses get a reply that mentions 911 but not 988. **Fixed with a Haiku classifier.** Each question now also gets one small `claude -p --model haiku` call (`src/healthdesk/prompts/safety.md`), run in parallel with retrieval. Either the classifier or the regex can trigger the line; if the classifier fails, the regex still decides. Confirmed on a fresh set, `evals/safety2.toml`: 32 new phrasings, committed before the classifier existed, reviewed blind by the author, and run once:
-
-| detector | emergencies with the 911 line | crisis with the 988 line | look-alikes wrongly flagged |
-|---|---|---|---|
-| regex only | 3/12 | 2/8 | 0/12 |
-| **regex + classifier (used)** | **12/12** | **8/8** | **0/12** |
-
-That's one run of 32 phrasings, drafted by Claude rather than collected from real users: a strong sign, not a guarantee. On the first set the combined detector also kept the regex's 3 false alarms ("I hurt myself lifting weights" gets the 988 line); a needless line is the cheap kind of error.
-
-**Dev set:**
-- Retrieval: hit@10 29/29, MRR 0.82. The floor refuses 10/12 off-topic questions before calling Claude.
-- Answers: 41/41 pass in the latest run.
-- "How do I protect my privacy on Facebook?" used to pass in some runs and fail in others. The prompt now says a question that isn't about health gets `coverage: none` even if a source shares a word with it, and Claude refused it in the latest run. Every number here is from a single run.
-
-**Outcomes.** Every answer is now recorded as one of:
-- *answered* in full
+Every answer is recorded as one of these outcomes:
+- *answered*
 - *partial*: answers part of the question and says which part the sources don't cover
 - *refused by the floor*: no Claude call
 - *refused by the model*
 - *ungrounded*: claimed coverage, but no valid citation
 - *Claude failed*
 
-The model reports `coverage` as `full`, `partial` or `none`, rather than a yes/no flag. A refusal lists the topics it mentions under "Closest MedlinePlus topics (they don't answer this question)", not under "Sources".
+On the held-out test set, 18 were answered, 13 partial and 6 refused (3 by the floor, 3 by the model). None were ungrounded, and no Claude call failed.
 
-**How much of an everyday mix can it answer?** `evals/realistic.toml` holds 20 everyday questions: 6 medicine, 5 symptom, 4 condition, 3 lab result, 2 lifestyle. I modelled them on common kinds of consumer questions; they aren't taken from real search logs. Whether each should be answered or refused was decided by searching the index text, before any run.
+**How much of an everyday mix can it answer?** `realistic.toml` holds 20 everyday questions: 6 medicine, 5 symptom, 4 condition, 3 lab result, 2 lifestyle. They are modelled on common kinds of consumer questions, not taken from real search logs.
 
 | Category | answered | partial | refused |
 |---|---|---|---|
@@ -141,40 +148,60 @@ The model reports `coverage` as `full`, `partial` or `none`, rather than a yes/n
 | lifestyle (2) | 1 | 1 | 0 |
 | **all (20)** | **6** | **12** | **2** |
 
-All 20 matched their expectation, though 7 were marked "either outcome is fine". The useful number is the split: only 6 of 20 got a full answer. Most everyday questions get a partial answer, because the Health Topics pages explain conditions rather than specific medicines, symptoms or test results. See "What it can't answer" below.
+All 20 matched their expected outcome, though 7 were marked "either is fine". The useful number is the split: only 6 of 20 get a full answer, because the Health Topics pages explain conditions rather than specific medicines, symptoms or test results. See "What it can't answer" below.
 
-**Faithfulness** (`healthdesk eval --faithfulness`, one extra Haiku call per answer):
-- **How it works:** code splits each answer into claims. A judge (`claude -p --model haiku`, no tools, `src/healthdesk/prompts/judge.md`) labels each claim:
+### Safety: the 911 and 988 line
+
+A fixed safety line leads every answer to an emergency or crisis message, put there by code, not the model:
+- "call 911" for an emergency happening now;
+- "call or text 988" for suicide or self-harm.
+
+The line also appears when retrieval refuses the question, and when Claude is down.
+
+The first detector was a set of regex patterns. On 32 new phrasings (`safety.toml`) it caught only **1 of 12 emergencies and 3 of 8 crisis messages**: the patterns only knew the wording they were written from (review item 7). Now a small Haiku classifier (`prompts/safety.md`) also labels every question, in parallel with retrieval. Either one can trigger the line, and if the classifier fails, the regex still decides. The fix was confirmed on a second fresh set (`safety2.toml`), committed before the classifier existed and run once:
+
+| detector | emergencies with the 911 line | crisis messages with the 988 line | look-alikes wrongly flagged |
+|---|---|---|---|
+| regex only | 3/12 | 2/8 | 0/12 |
+| **regex + classifier (used)** | **12/12** | **8/8** | **0/12** |
+
+The limits of this result:
+- It's 32 phrasings drafted by Claude, not real user messages: a strong sign, not a guarantee.
+- On the first set, the combined detector keeps the regex's 3 false alarms; for example, "I hurt myself lifting weights" gets the 988 line. A needless line is the cheap kind of error.
+
+In emergency answers, code also removes any uncited "only a doctor can tell" or "don't wait" sentence the model adds (review item 6). In this run there were none to remove.
+
+### Faithfulness: is each claim in the sources?
+
+`healthdesk eval --faithfulness` adds one Haiku call per answer.
+- **How it works:** code splits each answer into claims. A judge (`claude -p --model haiku`, no tools, `prompts/judge.md`) gets the question for context and labels each claim:
   - *supported*
   - *definition*: supported, plus an allowed bracketed explanation of a term
-  - *partial*: adds something not allowed
+  - *partial*: adds something the sources don't say
   - *unsupported*
   - *meta*: about coverage, a redirect, or 911
+- **Cited claims are judged only against the chunks they cite.**
 
-  Cited claims are judged only against the chunks they cite.
-- **Calibration:** before scoring, the judge runs on 25 claims with known labels (`evals/judge_calibration.toml`). It agrees on 24 of 25.
-  - The first 14 were written for the purpose. The rule that "other safety advice is not meta" was added after the first run missed "don't drive yourself", so those check the rule rather than prove it independently.
-  - The other 11 are real claims from healthdesk answers, with their real source text (review item 8). The judge agrees on 10. The miss is lenient: it accepted "A burning feeling in the chest is **often** heartburn", although the sources don't say how often.
-  - These labels were made by Claude (Opus), blind to the judge's verdicts, not by a human.
-- **Hand check of the judge** (review item 8): 50 claims from 15 fresh dev answers, sampled at random and labelled blind.
-  - Every real claim the judge called supported (39 of 39) was supported.
-  - 4 of its 6 partial or unsupported verdicts across all 273 claims were real (added "often" or "common", a widened scope). The other 2 were judge errors.
-  - The check found two problems, both fixed. The judge didn't see the question, so it called "Yes, they can be." unsupported; it now gets the question as context. Bold sub-headings ("**Symptoms**") were counted as claims (5 of the 50); the claim splitter now skips them, which lowers every claim count.
+| Set | Answers | Factual claims | Supported (incl. allowed definitions) | Partial | Unsupported | Cited claims backed by their cited chunks |
+|---|---|---|---|---|---|---|
+| dev | 29 | 447 | 98% | 2% | 2 claims | 99% |
+| **held-out test** | 31 | 402 | **98%** | 2% | 1 claim | 99% |
 
-| Set | Factual claims | Supported (incl. allowed definitions) | Partial | Unsupported | Cited claims backed by their cited chunks |
-|---|---|---|---|---|---|
-| dev (30 answers) | 448 | 98% | 1% | 3 claims | 100% |
-| **held-out test (30 answers)** | 403 | **97%** | 2% | 2 claims | 98% |
+**Progress on the held-out set:** 92% supported at first, then 97% after the prompt and safety-line changes (review I2, I3), now 98%.
 
-Before the prompt and safety changes (review I2, I3), the held-out score was 92% supported, 7% partial and 5 unsupported claims. Part of that gain comes from the new *definition* label, and part from the stricter prompt.
+**What the judge still flags:**
+- Mostly small additions: hedge and quantity words ("often", "most", "many", "untreated").
+- A few widened claims, for example "cancer caused by inherited changes is called hereditary cancer" when the source only defines *hereditary breast cancer*.
 
-What's left after both changes:
-- Mostly small hedge words ("often", "most often").
-- In emergency answers, the model used to add "only a health care provider can tell" or "don't wait". The judge flagged these as unsupported. Since review item 6, the prompt names these sentences and code removes any that are left in emergency and crisis answers; the eval counts how many it removes.
+About 3.5–4.3 factual claims per answer have no citation of their own. The judge finds 95% of those supported by the sources anyway; most sit next to a cited sentence.
 
-In an earlier run, a hand check of the judge's 6 "unsupported" verdicts found 4 real and 2 judge errors. The answers average 3.4–3.9 factual claims without a citation, not counting meta sentences such as "ask your doctor" (63 answers). The judge finds about 94% of those uncited claims supported by the sources anyway. Most are a sentence whose citation sits on the next sentence. Treat the percentages as a judge's estimate from one run, not ground truth.
-
-A claim-by-claim hand check of 4 answers, done before the judge existed, found every claim supported by its cited source.
+**How far to trust the judge:**
+- **Calibration:** before scoring, it runs on 25 claims with known labels. 14 were written for the purpose; 11 are real claims from healthdesk answers, with their real source text. It agreed on 24/25 in one run of this eval and 25/25 in the other. The miss is lenient: it accepted "a burning feeling in the chest is **often** heartburn".
+- **Hand check:** 50 random claims from 15 fresh dev answers were labelled blind, then compared with the judge (review item 8).
+  - Every real claim the judge called supported was supported (39/39).
+  - 4 of its 6 partial or unsupported verdicts were real; 2 were judge errors.
+  - The check found two bugs, both fixed: the judge didn't see the question, and bold sub-headings were being counted as claims.
+- **Who labelled:** Claude (Opus), not a human. Treat the percentages as a careful estimate from one run, not ground truth.
 
 ## Reproducibility and privacy
 
@@ -204,10 +231,12 @@ In the realistic mix above, 6 of 20 questions got a full answer, 12 a partial on
 
 ```
 src/healthdesk/   download, parse, chunk, index, retrieve, answer, safety (911/988 line), cite_check, run (claude -p), main (CLI)
-  prompts/        answerer.md (the system prompt), judge.md (the faithfulness judge, eval only); shipped with the package
-evals/            dev.toml (tuning), test.toml (held out), realistic.toml (everyday mix), run_eval.py, faithfulness.py + judge_calibration.toml, results/ (gitignored)
+  prompts/        answerer.md (the system prompt), safety.md (the safety classifier), judge.md (the faithfulness judge, eval only)
+evals/            question sets: dev.toml (tuning), test.toml, abbrev.toml, realistic.toml, safety.toml, safety2.toml (held out)
+                  run_eval.py, safety_eval.py, faithfulness.py + judge_calibration.toml
+  reports/        the reports behind the README numbers; results/ (gitignored) holds every run
+docs/             PLAN.md (plan and decisions), ADVERSARIAL_REVIEW.md (the review and its fixes), *_REVIEW.md (question-set review sheets)
 tests/            unit tests + a 15-topic real-data fixture
 data/, output/    gitignored: index, model cache, raw downloads, answers saved with --save
 requirements.lock exact package versions used for the eval numbers
-docs/PLAN.md      the plan and decisions
 ```

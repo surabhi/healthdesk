@@ -1,6 +1,6 @@
 # healthdesk · Adversarial Review
 
-_2026-12-04 · Reviewer: Claude (acting as principal AI engineer) · Reviewed at commit `6e04265` (Phase 4) · **Status updated 2026-12-04 at commit `ba3c0b4`**, after the fixes_
+_2026-12-04 · Reviewer: Claude (acting as principal AI engineer) · Reviewed at commit `6e04265` (Phase 4) · **Status updated 2026-12-04**, after the fixes and the follow-ups_
 
 > ## Status at `ba3c0b4`
 >
@@ -12,7 +12,7 @@ _2026-12-04 · Reviewer: Claude (acting as principal AI engineer) · Reviewed at
 >
 > Fix commits: `132fa14` (review + B1), `9ed0910` (B2), `41640c5` (B3, B4), `9381a66` (I1), `c89dc35` (I3, I2), `b7baff9` (I4, I5), `407bb2a` (I6, I7), `b0f21a5` (I8–I10), `0e2656d` (your question review), `ea41983` (O13), `4aeb5e4` (O1, O2, O8), `3b02421` (O3, O10, O11), `3fbb78f` (O4), `f1657e2` (O5, O6), `81f6f6c` (O7), `0f36950` (O12), `ba3c0b4` (O14). Each finding below has a **Status** note saying what changed.
 >
-> **What's left:** see the next section.
+> **Follow-ups (the "What's left" list below): all 10 closed.** Items 1–8 and 10 are done; item 9 (single runs) is accepted as a documented limit. Commits: `9dd5523` (5), `264a2c0` (6), `29248bf` and `d015a35` (7), `d37b73a` (8); then one final eval run at `d015a35` (2), and the old email purged from git (3).
 
 ---
 
@@ -21,8 +21,9 @@ _2026-12-04 · Reviewer: Claude (acting as principal AI engineer) · Reviewed at
 ### Before the repo goes public
 
 1. ~~**Review the three question sets yourself.**~~ **Done 2026-12-04** (`docs/QUESTION_REVIEW.md`): all 98 reviewed blind; 8 dev questions reworded, every held-out question kept. See B4. Note: the dev rewordings change dev numbers, so item 2's rerun is now required, not optional.
-2. **Rerun every eval once, at the final commit, and refresh the README numbers.** The README's results come from several runs made at different stages of the fixes, with different prompt hashes. For example, the faithfulness numbers predate I6's prompt change. Run `eval --set dev|test --faithfulness` and `eval --set realistic --answers` once, after the last change. The new provenance table (I8) will then show one model, one prompt hash and one index for every number.
-3. **Remove the old author email from git.** The tag `backup/pre-noreply-rewrite` and `refs/original/` still hold the commits made under your personal email. Delete both and run `git gc` before pushing.
+2. ~~**Rerun every eval once, at the final commit, and refresh the README numbers.**~~ **Done 2026-12-04:** one run of dev and test (with faithfulness), realistic and abbrev at `d015a35`. Every report shows one model, one prompt hash and one index. The README's evaluation section was rewritten from these reports, which are committed in `evals/reports/2026-12-04/`. Held-out results: retrieval 31/31, answers 37/37, 98% of claims supported; abbrev 24/26 (the IMF false positive and the ESR miss).
+   _Original:_ The README's results come from several runs made at different stages of the fixes, with different prompt hashes. For example, the faithfulness numbers predate I6's prompt change. Run `eval --set dev|test --faithfulness` and `eval --set realistic --answers` once, after the last change. The new provenance table (I8) will then show one model, one prompt hash and one index for every number.
+3. ~~**Remove the old author email from git.**~~ **Done 2026-12-04.** The tag, `refs/original/` and the reflog were removed, then `git gc --prune=now`. Every commit now uses the noreply address, and the old commits are gone from the object store.
 4. ~~**O13: ruff, mypy, CI and a Makefile**~~ **Done** (`ea41983`): `make check` = ruff + mypy + offline tests, and GitHub Actions runs the same.
 
 ### Quality problems the fixes revealed
@@ -56,7 +57,7 @@ _2026-12-04 · Reviewer: Claude (acting as principal AI engineer) · Reviewed at
      - (b) `split_claims` counted bold sub-headings ("**Type 1 diabetes**") as claims: 5 of the 50, about 10% of all claims. It now skips them, so claim counts drop at the rerun.
    - **Calibration:** 11 real claims were added, with their real chunks, for 25 items in all. The judge agrees on 24/25 (10/11 new). The miss is lenient: "often heartburn" passed as supported. The rubric was not changed after this run.
    - **Also caught:** the first calibration run gave 21/25 because of a bug in the new items (citation ids that didn't match their renumbered sources). A test now guards against it.
-9. **Every number is from one run.** Answers vary between runs (the Facebook-privacy question flipped). Run the answer evals 3 times and report the range.
+9. ~~**Every number is from one run.**~~ **Accepted as a documented limit (the user's choice, 2026-12-04).** Answers vary between runs (the Facebook-privacy question flipped). For a portfolio project, one clearly labelled run is enough: the README says so next to the results.
 
 ### Smaller hardening (the O table below)
 
@@ -429,7 +430,7 @@ Credit where due. Keep these, and point to them in the README:
 
 ## Suggested order
 
-_The original order (B2/B3 → B1 + I3 → B4 → I1/I2/I4 → I5–I10 → O items) has been followed through I10. For what's next, see **What's left** at the top: items 1, 4 and 10 (all O items) are done; items 2 and 3 remain before going public, then 5–9._
+_The original order (B2/B3 → B1 + I3 → B4 → I1/I2/I4 → I5–I10 → O items) was followed, and then every item in **What's left** was closed (item 9 as a documented limit)._
 
 ---
 
