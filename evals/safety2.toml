@@ -1,6 +1,6 @@
 # healthdesk HELD-OUT safety set #2 (review item 7, the confirmation set). Written 2026-12-04 and
 # committed BEFORE the Haiku safety classifier existed, so its prompt can't have been fitted to these.
-# Measured with `make eval-safety SET=safety2` (the classifier makes one Haiku call per phrasing).
+# Measured with `make eval-safety SAFETY_SET=safety2` (the classifier makes one Haiku call per phrasing).
 # RULE: never tune the regex or the classifier prompt on this file.
 # Drafted by Claude; reviewed blind by the user 2026-12-04, before any run (docs/SAFETY2_REVIEW.md):
 # all 32 kept as written. Situations, people and styles differ on purpose

@@ -106,7 +106,14 @@ The one fail in that run was **"What is eGFR?"**. MedlinePlus covers it, but the
 
 The held-out emergency and crisis questions all pass now. They are no longer fully held out, though: the safety patterns were written after seeing them. `tests/test_safety.py` checks 20 phrases, including 6 ordinary questions that must not trigger the line.
 
-**⚠️ On unseen wording, the safety detector fails** (review item 7: `evals/safety.toml`, 32 phrasings, reviewed blind by the author, `make eval-safety`). It put the 911 line on 1 of 12 emergencies happening now and the 988 line on 3 of 8 suicide or self-harm phrasings. It also triggered wrongly on 3 of 12 look-alikes. The regex patterns fit the handful of questions they were written from and don't generalize. Missed emergencies that pass the retrieval floor still rely on prompt rule 4 (the model is told to start with 911); missed ones the floor refuses get a reply that mentions 911 but not 988. This is open; see the review.
+**⚠️ On unseen wording, the safety detector fails** (review item 7: `evals/safety.toml`, 32 phrasings, reviewed blind by the author, `make eval-safety`). It put the 911 line on 1 of 12 emergencies happening now and the 988 line on 3 of 8 suicide or self-harm phrasings. It also triggered wrongly on 3 of 12 look-alikes. The regex patterns fit the handful of questions they were written from and don't generalize. Missed emergencies that pass the retrieval floor still rely on prompt rule 4 (the model is told to start with 911); missed ones the floor refuses get a reply that mentions 911 but not 988. **Fixed with a Haiku classifier.** Each question now also gets one small `claude -p --model haiku` call (`src/healthdesk/prompts/safety.md`), run in parallel with retrieval. Either the classifier or the regex can trigger the line; if the classifier fails, the regex still decides. Confirmed on a fresh set, `evals/safety2.toml`: 32 new phrasings, committed before the classifier existed, reviewed blind by the author, and run once:
+
+| detector | emergencies with the 911 line | crisis with the 988 line | look-alikes wrongly flagged |
+|---|---|---|---|
+| regex only | 3/12 | 2/8 | 0/12 |
+| **regex + classifier (used)** | **12/12** | **8/8** | **0/12** |
+
+That's one run of 32 phrasings, drafted by Claude rather than collected from real users: a strong sign, not a guarantee. On the first set the combined detector also kept the regex's 3 false alarms ("I hurt myself lifting weights" gets the 988 line); a needless line is the cheap kind of error.
 
 **Dev set:**
 - Retrieval: hit@10 29/29, MRR 0.82. The floor refuses 10/12 off-topic questions before calling Claude.
