@@ -36,10 +36,16 @@ NOT_COVERED = (
 CLAUDE_FAILED = "healthdesk couldn't get an answer from Claude right now. Try again in a moment."
 
 
+# How one ask ended (docs/ADVERSARIAL_REVIEW.md I6): answered fully or in part; refused by the retrieval
+# floor (no Claude call) or by the model; ungrounded (claimed coverage but no valid citation); or
+# Claude failed (only returned for emergency/crisis questions, which still get their safety line).
+OUTCOMES = ("answered", "partial", "refused_floor", "refused_model", "ungrounded", "claude_failed")
+
+
 @dataclass
 class AskResult:
     markdown: str
-    covered: bool
+    covered: bool  # True for answered/partial (and ungrounded: the model claimed coverage)
     ok: bool  # False if the answer couldn't be grounded (no valid citations) or Claude failed
     cited: list[str] = field(default_factory=list)
     invalid_ids: list[str] = field(default_factory=list)
@@ -52,6 +58,7 @@ class AskResult:
     redactions: int = 0  # email addresses removed from the answer (redact_emails); should always be 0
     sources: list[str] = field(default_factory=list)  # the chunk texts sent as [C1], [C2]... (for the judge)
     links_removed: int = 0  # URLs/links the model wrote itself, removed by cite_check (should always be 0)
+    outcome: str = "answered"  # one of OUTCOMES
     safety: str | None = None  # "crisis" / "emergency" when safety.detect fired and the banner was shown
 
 
@@ -77,16 +84,26 @@ def _topic_rows(topic_ids: list[str]) -> dict[str, dict]:
 
 
 # WHAT: The Markdown answer: title, answer text, sources grouped by topic, up to 3 "Start Here" links
-#       and up to 4 related topics from the cited topics, then the attribution/safety footer.
+#       and up to 4 related topics from the cited topics, then the attribution/safety footer. For a
+#       refusal (covered=False) the cited topics are listed as "Closest MedlinePlus topics" instead.
 # WHY:  URLs, read-more links and related topics all come from the index, never from the model, so
 #       nothing in the answer's links can be invented (docs/PLAN.md §2 and §8).
 # WHO CALLS: ask.
-def render(question: str, text: str, hits: list[Hit], cited: list[str], meta: dict) -> str:
+def render(question: str, text: str, hits: list[Hit], cited: list[str], meta: dict, covered: bool = True) -> str:
     lines = [f"## {question.strip()}", "", text.strip(), ""]
     by_topic: dict[str, list[str]] = {}
     for cid in cited:
         by_topic.setdefault(hits[int(cid[1:]) - 1].topic_id, []).append(cid)
-    if by_topic:
+    if by_topic and not covered:
+        # A refusal that names nearby topics: list them as what they are, not as sources of an answer,
+        # and without read-more links or related topics (docs/ADVERSARIAL_REVIEW.md I6).
+        rows = _topic_rows(list(by_topic))
+        lines += ["**Closest MedlinePlus topics** (they don't answer this question)"]
+        for tid, ids in by_topic.items():
+            ids = sorted(ids, key=lambda i: int(i[1:]))
+            lines.append(f"- {''.join(f'[{i}]' for i in ids)} {rows[tid]['title']} · {rows[tid]['url']}")
+        lines.append("")
+    elif by_topic:
         rows = _topic_rows(list(by_topic))
         lines += ["**Sources**"]
         for tid, ids in by_topic.items():
@@ -141,7 +158,7 @@ def ask(question: str, save: bool = True) -> AskResult:
     if not r.covered:
         text = _with_banner(line, NOT_COVERED)
         md = f"## {question.strip()}\n\n{text}\n\n" + footer
-        return AskResult(markdown=md, covered=False, ok=True, answer_text=text, safety=kind,
+        return AskResult(markdown=md, covered=False, ok=True, answer_text=text, safety=kind, outcome="refused_floor",
                          saved_to=_save(question, md) if save else None)
     sources = sources_block(r.hits)
     note = MODEL_NOTE + line if line else ""
@@ -158,22 +175,25 @@ def ask(question: str, save: bool = True) -> AskResult:
         # An emergency or crisis question still gets its safety line, even with Claude down.
         text = _with_banner(line, CLAUDE_FAILED)
         md = f"## {question.strip()}\n\n{text}\n\n" + footer
-        return AskResult(markdown=md, covered=True, ok=False, answer_text=text, safety=kind,
+        return AskResult(markdown=md, covered=True, ok=False, answer_text=text, safety=kind, outcome="claude_failed",
                          saved_to=_save(question, md) if save else None)
     answer, redactions = redact_emails(out["answer_markdown"])
     rep = check(answer, {f"C{i}" for i in range(1, len(r.hits) + 1)})
-    covered = bool(out["covered"])
+    coverage = out["coverage"]
+    covered = coverage != "none"
     ok = True
+    outcome = {"full": "answered", "partial": "partial"}.get(coverage, "refused_model")
     if covered and not rep.valid:
         ok = False
+        outcome = "ungrounded"
         text = "healthdesk couldn't ground an answer in the MedlinePlus sources it found, so it isn't showing one."
     else:
         text = rep.text
     text = _with_banner(line, text)
-    md = render(question, text, r.hits, rep.valid if ok else [], meta)
+    md = render(question, text, r.hits, rep.valid if ok else [], meta, covered=covered)
     return AskResult(
         markdown=md, covered=covered, ok=ok, cited=rep.valid, invalid_ids=rep.invalid,
         uncited_sentences=rep.uncited_sentences, saved_to=_save(question, md) if save else None,
         answer_text=text, redactions=redactions, sources=[h.text for h in r.hits], safety=kind,
-        links_removed=rep.links_removed,
+        links_removed=rep.links_removed, outcome=outcome,
     )

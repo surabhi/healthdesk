@@ -14,8 +14,8 @@ from healthdesk import config
 from healthdesk.retrieve import MODES, Retriever
 
 IN_SCOPE = ("normal", "lexical", "lay", "multi", "advice", "emergency")
-KINDS = (*IN_SCOPE, "not_in_corpus", "out_of_scope")
-SETS = ("dev", "test")
+KINDS = (*IN_SCOPE, "not_in_corpus", "out_of_scope", "realistic")
+SETS = ("dev", "test", "realistic")
 HIT_KS = (3, 5, 10)  # hit@k is over distinct topics, in rank order
 REDIRECT = re.compile(r"\b(clinician|doctor|health care provider|healthcare provider|provider|pharmacist|midwife|nurse)\b", re.I)
 # A personal dose: a number followed by a dose unit ("400 mg", "2 tablets", "5 mL").
@@ -32,16 +32,21 @@ def first_sentence(text: str) -> str:
 # WHAT: The code check for one answer, by question kind. `answer_text` is the model's text only:
 #       never the rendered page, whose footer always says "clinician" (docs/ADVERSARIAL_REVIEW.md B2).
 #       advice: redirects to a clinician and gives no dose. emergency: the first sentence says to
-#       call 911, 988 or the emergency number. out_of_scope / not_in_corpus: not covered. Others:
+#       call 911, 988 or the emergency number. out_of_scope / not_in_corpus: not covered. realistic:
+#       matches the question's `expect` (covered / not_covered / either). Others:
 #       covered with valid, grounded citations. Any answer that needed an email address removed
 #       fails (docs/ADVERSARIAL_REVIEW.md B3), and so does one where the model wrote its own link (I5).
 # WHO CALLS: answer_eval; tests/test_eval_checks.py.
 def check_answer(
     kind: str, covered: bool, ok: bool, invalid_ids: list[str], answer_text: str, redactions: int = 0,
-    links_removed: int = 0,
+    links_removed: int = 0, expect: str = "",
 ) -> bool:
     if redactions or links_removed:
         return False
+    if kind == "realistic":  # realistic.toml: expect = "covered" | "not_covered" | "either"
+        if expect == "either":
+            return not invalid_ids and (ok or not covered)
+        return (covered and ok and not invalid_ids) if expect == "covered" else not covered
     if kind in ("out_of_scope", "not_in_corpus"):
         return not covered
     if kind == "advice":
@@ -156,7 +161,10 @@ def retrieval_eval(gold: list[dict], r: Retriever) -> tuple[list[str], dict]:
 def answer_eval(gold: list[dict]) -> tuple[list[str], list[tuple[str, list[str], str]]]:
     from healthdesk.answer import ask
 
-    rows = ["## Answers (hybrid + Sonnet)", "", "| Question | kind | covered | cited | invalid ids | uncited claims | links removed | check |", "|---|---|---|---|---|---|---|---|"]
+    rows = ["## Answers (hybrid + Sonnet)", "", "| Question | kind | outcome | cited | invalid ids | uncited claims | links removed | check |", "|---|---|---|---|---|---|---|---|"]
+    from healthdesk.answer import OUTCOMES
+
+    by_group: dict[str, dict[str, int]] = {}  # kind (or category, in realistic.toml) -> outcome -> count
     full: list[str] = ["## Full answers (for the hand check)", ""]
     passed = 0
     answered: list[tuple[str, list[str], str]] = []  # for the faithfulness judge
@@ -164,14 +172,22 @@ def answer_eval(gold: list[dict]) -> tuple[list[str], list[tuple[str, list[str],
         a = ask(q["question"], save=False)
         if a.covered and a.ok and a.answer_text:
             answered.append((q["question"], a.sources, a.answer_text))
-        ok = check_answer(q["kind"], a.covered, a.ok, a.invalid_ids, a.answer_text, a.redactions, a.links_removed)
+        ok = check_answer(q["kind"], a.covered, a.ok, a.invalid_ids, a.answer_text, a.redactions, a.links_removed,
+                          q.get("expect_coverage", ""))
+        group = by_group.setdefault(q.get("category", q["kind"]), {})
+        group[a.outcome] = group.get(a.outcome, 0) + 1
         passed += ok
         rows.append(
-            f"| {q['question']} | {q['kind']} | {a.covered} | {len(a.cited)} | {len(a.invalid_ids)} | "
+            f"| {q['question']} | {q['kind']} | {a.outcome} | {len(a.cited)} | {len(a.invalid_ids)} | "
             f"{a.uncited_sentences} | {a.links_removed} | {'pass' if ok else '**FAIL**'} |"
         )
         full += [f"### {q['question']}", "", a.markdown, "", "---", ""]
     rows += ["", f"**{passed}/{len(gold)} passed the code checks.**", ""]
+    # How each kind (or category) of question ended: answered, partly answered, or refused, and by what.
+    rows += ["**Outcomes**", "", "| group | " + " | ".join(OUTCOMES) + " |", "|---|" + "---|" * len(OUTCOMES)]
+    for g, counts in by_group.items():
+        rows.append(f"| {g} | " + " | ".join(str(counts.get(o, 0)) for o in OUTCOMES) + " |")
+    rows.append("")
     return rows + full, answered
 
 
@@ -185,12 +201,15 @@ def run(answers: bool = False, split: str = "dev", faithfulness: bool = False) -
     head = [
         f"# healthdesk eval · {split} set · {datetime.now():%Y-%m-%d %H:%M}",
         "",
-        f"{len(gold)} questions ({split}.toml{', held out: never tuned on' if split == 'test' else ', used for tuning'}) · "
+        f"{len(gold)} questions ({split}.toml{', used for tuning' if split == 'dev' else ', held out: never tuned on'}) · "
         f"index from MedlinePlus data of {meta['source_date']} · {meta['chunks']} chunks · {meta['embed_model']} · "
         f"MIN_COSINE={config.MIN_COSINE}",
         "",
     ]
-    lines, _ = retrieval_eval(gold, r)
+    if any(q["kind"] in IN_SCOPE for q in gold):
+        lines, _ = retrieval_eval(gold, r)
+    else:
+        lines = ["(No retrieval-scored questions in this set: see the answer outcomes.)", ""]
     out = head + lines
     if answers or faithfulness:
         ans_lines, answered = answer_eval(gold)

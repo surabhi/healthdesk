@@ -58,6 +58,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/healthdesk search "change of life" -v                    # ranked chunks, no Claude call
 .venv/bin/healthdesk eval                                          # retrieval metrics (no Claude)
 .venv/bin/healthdesk eval --set test                               # held-out set (default: --set dev, the tuning set)
+.venv/bin/healthdesk eval --set realistic --answers               # how much of an everyday question mix gets answered
 .venv/bin/healthdesk eval --answers                                # + one Sonnet answer per question (~2.5 min)
 .venv/bin/healthdesk eval --faithfulness                           # + answers, judged claim by claim (Haiku; ~3 min)
 .venv/bin/pytest                                                   # unit tests (no network, no Claude)
@@ -96,8 +97,31 @@ The held-out emergency and crisis questions all pass now. They are no longer ful
 
 **Dev set:**
 - Retrieval: hit@10 29/29, MRR 0.82. The floor refuses 10/12 off-topic questions before calling Claude.
-- Answers: 40/41 pass.
-- "How do I protect my privacy on Facebook?" passes in some runs and fails in others: sometimes Claude refuses, sometimes it answers the small health part. Every number here is from a single run.
+- Answers: 41/41 pass in the latest run.
+- "How do I protect my privacy on Facebook?" used to pass in some runs and fail in others. The prompt now says a question that isn't about health gets `coverage: none` even if a source shares a word with it, and Claude refused it in the latest run. Every number here is from a single run.
+
+**Outcomes.** Every answer is now recorded as one of:
+- *answered* in full
+- *partial*: answers part of the question and says which part the sources don't cover
+- *refused by the floor*: no Claude call
+- *refused by the model*
+- *ungrounded*: claimed coverage, but no valid citation
+- *Claude failed*
+
+The model reports `coverage` as `full`, `partial` or `none`, rather than a yes/no flag. A refusal lists the topics it mentions under "Closest MedlinePlus topics (they don't answer this question)", not under "Sources".
+
+**How much of an everyday mix can it answer?** `evals/realistic.toml` holds 20 everyday questions: 6 medicine, 5 symptom, 4 condition, 3 lab result, 2 lifestyle. I modelled them on common kinds of consumer questions; they aren't taken from real search logs. Whether each should be answered or refused was decided by searching the index text, before any run.
+
+| Category | answered | partial | refused |
+|---|---|---|---|
+| medicine (6) | 1 | 3 | 2 |
+| symptom (5) | 0 | 5 | 0 |
+| condition (4) | 3 | 1 | 0 |
+| lab result (3) | 1 | 2 | 0 |
+| lifestyle (2) | 1 | 1 | 0 |
+| **all (20)** | **6** | **12** | **2** |
+
+All 20 matched their expectation, though 7 were marked "either outcome is fine". The useful number is the split: only 6 of 20 got a full answer. Most everyday questions get a partial answer, because the Health Topics pages explain conditions rather than specific medicines, symptoms or test results. See "What it can't answer" below.
 
 **Faithfulness** (`healthdesk eval --faithfulness`, one extra Haiku call per answer):
 - **How it works:** code splits each answer into claims. A judge (`claude -p --model haiku`, no tools, `prompts/judge.md`) labels each claim:
@@ -131,12 +155,22 @@ Only the public-domain parts of the MedlinePlus Health Topics XML are indexed (t
 
 MedlinePlus is U.S.-focused (for example "call 911"), and this is general information, not medical advice.
 
+## What it can't answer
+
+healthdesk only reads the **Health Topics** summaries. That rules out several kinds of question:
+- **Medicines:** no drug pages (those are licensed, so they're never indexed). Questions about a named drug (metformin, Ozempic, lisinopril) are refused, or answered only at the level of the drug class.
+- **Lab results:** a few tests have topics (A1C, cholesterol, kidney and thyroid tests), but most single results ("high ALT", "high white blood cell count") aren't explained.
+- **"Why do I have this symptom?":** answers are partial. They name conditions the symptom belongs to, but can't work out your cause.
+- **U.S. guidance:** screening schedules, vaccine timing and emergency numbers follow U.S. practice. A reader in Canada should check Canadian guidance (for example, cervical screening intervals differ).
+
+In the realistic mix above, 6 of 20 questions got a full answer, 12 a partial one, and 2 were refused.
+
 ## Layout
 
 ```
 src/healthdesk/   download, parse, chunk, index, retrieve, answer, safety (911/988 line), cite_check, run (claude -p), main (CLI)
 prompts/          answerer.md (the system prompt), judge.md (the faithfulness judge, eval only)
-evals/            dev.toml (tuning), test.toml (held out), run_eval.py, faithfulness.py + judge_calibration.toml, results/ (gitignored)
+evals/            dev.toml (tuning), test.toml (held out), realistic.toml (everyday mix), run_eval.py, faithfulness.py + judge_calibration.toml, results/ (gitignored)
 tests/            unit tests + a 15-topic real-data fixture
 data/, output/    gitignored: index, model cache, raw downloads, saved answers
 docs/PLAN.md      the plan and decisions

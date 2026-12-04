@@ -65,6 +65,6 @@ class Retrieval(BaseModel):
 class Answer(BaseModel):
     """What the model returns (validated with --json-schema)."""
 
-    covered: bool
+    coverage: str  # "full" | "partial" | "none"
     answer_markdown: str
     cited: list[str] = []

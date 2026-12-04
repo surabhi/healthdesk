@@ -65,10 +65,21 @@ def test_wilson_interval():
 def test_both_sets_load_with_known_kinds():
     from run_eval import load_gold
 
-    dev, test = load_gold("dev"), load_gold("test")
-    assert len(dev) >= 30 and len(test) >= 30
-    assert not {q["question"] for q in dev} & {q["question"] for q in test}  # no overlap
+    dev, test, real = load_gold("dev"), load_gold("test"), load_gold("realistic")
+    assert len(dev) >= 30 and len(test) >= 30 and len(real) >= 20
+    qs = [{q["question"] for q in s} for s in (dev, test, real)]
+    assert not (qs[0] & qs[1]) and not (qs[0] & qs[2]) and not (qs[1] & qs[2])  # no overlap
+    assert {q["expect_coverage"] for q in real} <= {"covered", "not_covered", "either"}
 
 
 def test_an_answer_with_a_removed_link_fails():
     assert not check_answer("normal", True, True, [], "Gout is arthritis [C1].", links_removed=1)
+
+
+def test_realistic_expectations():
+    assert check_answer("realistic", True, True, [], "Antibiotics treat bacterial infections [C1].", expect="covered")
+    assert not check_answer("realistic", False, True, [], "Not covered.", expect="covered")
+    assert check_answer("realistic", False, True, [], "Not covered.", expect="not_covered")
+    assert not check_answer("realistic", True, True, [], "Metformin is... [C1].", expect="not_covered")
+    assert check_answer("realistic", True, True, [], "x [C1].", expect="either")
+    assert check_answer("realistic", False, True, [], "Not covered.", expect="either")

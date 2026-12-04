@@ -240,7 +240,14 @@ The README's "~5 uncited sentences per answer" therefore measures neither halluc
 
 **Fix:** In `cite_check`, strip or flag `http(s)://` text and `[text](url)` links in `answer_markdown`, and add a test. Then the README claim is enforced by code, which is the whole point of the design.
 
-### I6. Refusals still show "Sources", and `covered` is ambiguous. **Verified**
+### I6. Refusals still show "Sources", and `covered` is ambiguous. **Verified** · **FIXED 2026-12-04**
+
+> **Status:** Fixed.
+> - The model now returns `coverage: full | partial | none` instead of a `covered` bool. The prompt adds that a question that isn't about health is `none` even if a source shares a word with it.
+> - `AskResult.outcome` is one of answered / partial / refused_floor / refused_model / ungrounded / claude_failed. The eval shows it per answer and as a table per kind.
+> - A refusal lists its topics as "Closest MedlinePlus topics (they don't answer this question)", with no Read more or Related topics.
+> - Tests: `tests/test_ask.py`, with retrieval and Claude mocked.
+> - Latest run: dev 41/41, held-out test 36/37 (eGFR, refused by the floor).
 
 When the model sets `covered: false`, it still cites the "closest topic". `render` then prints a **Sources** block, Read-more links and Related topics under a refusal (see the ALT, GLP-1 and Wegovy probes). That reads as if the not-covered answer were sourced.
 
@@ -253,7 +260,13 @@ The eval also can't tell three cases apart:
 - For `covered: false`, render a "Closest MedlinePlus topics" list instead of "Sources".
 - Record `refused_by ∈ {floor, model, none}` in `AskResult` and in the eval table.
 
-### I7. The corpus misses a large share of real questions, and nothing measures how much. **Verified**
+### I7. The corpus misses a large share of real questions, and nothing measures how much. **Verified** · **FIXED 2026-12-04**
+
+> **Status:** Fixed.
+> - `evals/realistic.toml` holds 20 everyday questions across medicine, symptom, condition, lab and lifestyle. Each one's expected coverage was set by SQL text search before any run. `healthdesk eval --set realistic --answers`.
+> - **Result:** 6 answered in full, 12 partial, 2 refused, and all 20 matched their expectation (7 were "either"). Only medicines were ever refused; no symptom question got a full answer.
+> - The README now has a "What it can't answer" section: medicines, most lab results, symptom causes, U.S. guidance (with the Canadian screening example).
+> - **Not done:** the optional second sources (MedlinePlus Genetics, NLM drug labels).
 
 Health Topics has no drug monographs and no lab-test pages: they're licensed, or they live in other parts of MedlinePlus. The probes for ALT, GLP-1, Wegovy, amoxicillin dosing and ivermectin all correctly returned "not covered". Medicines and lab results are among the most common consumer questions, though, and the gold set has none, so the **coverage rate** on realistic questions is unknown.
 

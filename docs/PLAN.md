@@ -306,5 +306,10 @@ Built in phases 0–4, one local git commit per phase.
 - **Held-out results:** answers 36/37 (eGFR still refused by the floor); faithfulness 97% supported (was 92%), 2 unsupported (was 5).
 - **Caveat:** the safety patterns were written after seeing the 3 held-out emergency questions.
 
+**Outcomes and corpus coverage (review I6, I7, 2026-12-04):**
+- **Outcomes (I6):** the answer schema's `covered` bool became `coverage: full | partial | none`. `AskResult.outcome` is one of answered / partial / refused_floor / refused_model / ungrounded / claude_failed, and the eval shows it per answer and as a table per kind. Refusals list "Closest MedlinePlus topics", not "Sources".
+- **Coverage (I7):** `evals/realistic.toml` holds 20 everyday questions, with expected coverage set by SQL text search before any run. Results: 6 answered, 12 partial, 2 refused; 20/20 matched their expectation, 7 of them marked "either".
+- **README:** has a "What it can't answer" section: medicines, most lab results, symptom causes, U.S. guidance.
+
 **Known limits:** hybrid ties embeddings-only on the dev set, but helps on held-out rare terms (the difference is within the intervals); Claude often cites a group of 2–3 sentences instead of each sentence (3.4–3.9 uncited factual claims per answer after review I4's fixes, ~94% of them supported anyway per the judge); each question set is ~30 questions, so the intervals are wide.
 

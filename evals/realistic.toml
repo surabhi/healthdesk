@@ -1,0 +1,153 @@
+# healthdesk REALISTIC mix: how much of an everyday mix of health questions MedlinePlus Health Topics
+# can answer (docs/ADVERSARIAL_REVIEW.md I7). Held out like test.toml: never tune on it.
+#
+# Written 2026-12-04 by Claude, modelled on common kinds of consumer health questions (medicines,
+# symptoms, conditions, test results, everyday prevention), NOT sampled from real search logs, so the
+# mix is a guess. For the user to review.
+#
+# expect_coverage was decided BEFORE any run, by searching the index text in SQLite for the key facts:
+#   covered      a topic answers it: the answer must be answered (fully or in part) with valid citations
+#   not_covered  no source has it: the answer must be a refusal
+#   either       adjacent text exists (a drug class, a test name) but not the specific answer: either
+#                outcome passes; the outcome table shows which one happened
+# category: medicine / symptom / condition / lab / lifestyle
+
+[[q]]
+question = "What are the side effects of metformin?"
+kind = "realistic"
+category = "medicine"
+expect_coverage = "not_covered"
+expect = []
+
+[[q]]
+question = "Can I take Tylenol if I've been drinking alcohol?"
+kind = "realistic"
+category = "medicine"
+expect_coverage = "either"
+expect = []
+
+[[q]]
+question = "What is Ozempic used for?"
+kind = "realistic"
+category = "medicine"
+expect_coverage = "not_covered"
+expect = []
+
+[[q]]
+question = "Do I need to finish all my antibiotics?"
+kind = "realistic"
+category = "medicine"
+expect_coverage = "covered"
+expect = []
+
+[[q]]
+question = "What does lisinopril do?"
+kind = "realistic"
+category = "medicine"
+expect_coverage = "either"
+expect = []
+
+[[q]]
+question = "Is it safe to take melatonin every night?"
+kind = "realistic"
+category = "medicine"
+expect_coverage = "either"
+expect = []
+
+[[q]]
+question = "Why do I feel dizzy when I stand up?"
+kind = "realistic"
+category = "symptom"
+expect_coverage = "covered"
+expect = []
+
+[[q]]
+question = "What causes a headache behind the eyes?"
+kind = "realistic"
+category = "symptom"
+expect_coverage = "either"
+expect = []
+
+[[q]]
+question = "Why am I always tired?"
+kind = "realistic"
+category = "symptom"
+expect_coverage = "covered"
+expect = []
+
+[[q]]
+question = "What does it mean if my stool is black?"
+kind = "realistic"
+category = "symptom"
+expect_coverage = "covered"
+expect = []
+
+[[q]]
+question = "Why are my joints stiff in the morning?"
+kind = "realistic"
+category = "symptom"
+expect_coverage = "covered"
+expect = []
+
+[[q]]
+question = "Is shingles contagious?"
+kind = "realistic"
+category = "condition"
+expect_coverage = "covered"
+expect = []
+
+[[q]]
+question = "What is sciatica?"
+kind = "realistic"
+category = "condition"
+expect_coverage = "covered"
+expect = []
+
+[[q]]
+question = "What is a UTI?"
+kind = "realistic"
+category = "condition"
+expect_coverage = "covered"
+expect = []
+
+[[q]]
+question = "How long does long COVID last?"
+kind = "realistic"
+category = "condition"
+expect_coverage = "either"
+expect = []
+
+[[q]]
+question = "What does a high white blood cell count mean?"
+kind = "realistic"
+category = "lab"
+expect_coverage = "either"
+expect = []
+
+[[q]]
+question = "What is a normal cholesterol level?"
+kind = "realistic"
+category = "lab"
+expect_coverage = "covered"
+expect = []
+
+[[q]]
+question = "What does high creatinine mean?"
+kind = "realistic"
+category = "lab"
+expect_coverage = "either"
+expect = []
+
+[[q]]
+question = "How much water should I drink a day?"
+kind = "realistic"
+category = "lifestyle"
+expect_coverage = "either"
+expect = []
+
+[[q]]
+question = "How much vitamin D do I need?"
+kind = "realistic"
+category = "lifestyle"
+expect_coverage = "covered"
+expect = []

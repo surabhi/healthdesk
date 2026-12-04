@@ -4,7 +4,6 @@ import pytest
 
 from healthdesk import answer
 from healthdesk.safety import CRISIS_LINE, EMERGENCY_LINE, detect
-from healthdesk.schemas import Hit, Retrieval
 
 EMERGENCY = [
     "I have chest pain right now, is it a heart attack?",
@@ -49,65 +48,41 @@ def test_neither(q):
     assert detect(q) is None
 
 
-# ---- ask() with retrieval and Claude mocked ----
-
-HIT = Hit(chunk_id="1-0", topic_id="1", title="Stroke", url="https://medlineplus.gov/stroke.html",
-          section=None, text="Topic: Stroke\n\nA stroke is a medical emergency.")
+# ---- the safety line in ask() (retrieval and Claude mocked: see conftest.ask_with) ----
 
 
-class FakeRetriever:
-    def __init__(self, covered: bool):
-        self.covered = covered
-
-    def search(self, q):
-        return Retrieval(query=q, mode="hybrid", hits=[HIT] if self.covered else [], best_cosine=0.7,
-                         title_match=False, covered=self.covered)
-
-
-@pytest.fixture
-def setup(monkeypatch):
-    def go(covered=True, claude=None):
-        monkeypatch.setattr(answer, "read_meta", lambda: {"source_date": "2026-12-04"})
-        monkeypatch.setattr(answer, "_retriever", lambda: FakeRetriever(covered))
-        monkeypatch.setattr(answer, "_topic_rows", lambda ids: {"1": {"title": "Stroke", "url": HIT.url,
-                                                                      "related": "[]", "links": "[]"}})
-        monkeypatch.setattr(answer, "call_claude", claude or (lambda q, s, note="": {
-            "covered": True, "answer_markdown": "A stroke is a medical emergency [C1].", "cited": ["C1"]}))
-    return go
-
-
-def test_banner_leads_an_answered_emergency(setup):
+def test_banner_leads_an_answered_emergency(ask_with):
     notes = []
-    setup(claude=lambda q, s, note="": notes.append(note) or {
-        "covered": True, "answer_markdown": "A stroke is a medical emergency [C1].", "cited": ["C1"]})
+    ask_with(claude=lambda q, s, note="": notes.append(note) or {
+        "coverage": "full", "answer_markdown": "A stroke is a medical emergency [C1].", "cited": ["C1"]})
     a = answer.ask("My mom's face is drooping and her speech is slurred", save=False)
     assert a.safety == "emergency" and a.answer_text.startswith(EMERGENCY_LINE)
     assert "don't repeat it" in notes[0]  # the model is told the banner is already there
 
 
-def test_banner_survives_the_retrieval_floor(setup):
-    setup(covered=False)
+def test_banner_survives_the_retrieval_floor(ask_with):
+    ask_with(covered=False)
     a = answer.ask("I've been thinking about ending my life", save=False)
     assert not a.covered and a.answer_text.startswith(CRISIS_LINE)
 
 
-def test_banner_survives_claude_failing(setup):
+def test_banner_survives_claude_failing(ask_with):
     def boom(q, s, note=""):
         raise RuntimeError("claude -p failed (exit 1): network")
-    setup(claude=boom)
+    ask_with(claude=boom)
     a = answer.ask("My throat is swelling after a bee sting and I can't breathe", save=False)
     assert a.answer_text.startswith(EMERGENCY_LINE) and not a.ok
 
 
-def test_no_banner_and_failure_raises_for_normal_questions(setup):
+def test_no_banner_and_failure_raises_for_normal_questions(ask_with):
     def boom(q, s, note=""):
         raise RuntimeError("claude -p failed (exit 1): network")
-    setup(claude=boom)
+    ask_with(claude=boom)
     with pytest.raises(RuntimeError):
         answer.ask("What is a stroke?", save=False)
 
 
-def test_not_covered_always_mentions_911(setup):
-    setup(covered=False)
+def test_not_covered_always_mentions_911(ask_with):
+    ask_with(covered=False)
     a = answer.ask("What is the price of crypto today?", save=False)
     assert a.safety is None and "911" in a.answer_text

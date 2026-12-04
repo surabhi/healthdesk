@@ -10,11 +10,11 @@ from . import config
 ANSWER_SCHEMA = {
     "type": "object",
     "properties": {
-        "covered": {"type": "boolean"},
+        "coverage": {"type": "string", "enum": ["full", "partial", "none"]},
         "answer_markdown": {"type": "string"},
         "cited": {"type": "array", "items": {"type": "string"}},
     },
-    "required": ["covered", "answer_markdown", "cited"],
+    "required": ["coverage", "answer_markdown", "cited"],
     "additionalProperties": False,
 }
 

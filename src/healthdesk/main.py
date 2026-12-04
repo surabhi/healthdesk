@@ -87,7 +87,8 @@ def main(argv: list[str] | None = None) -> int:
         "--faithfulness", action="store_true",
         help="also judge every answer claim by claim against its sources (adds one Haiku call per answer)",
     )
-    e.add_argument("--set", choices=("dev", "test"), default="dev", help="dev (tuning) or test (held out; default dev)")
+    e.add_argument("--set", choices=("dev", "test", "realistic"), default="dev",
+                   help="dev (tuning), test (held out) or realistic (coverage of everyday questions); default dev")
     e.set_defaults(func=cmd_eval)
 
     args = p.parse_args(argv)
