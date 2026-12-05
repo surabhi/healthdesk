@@ -125,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
     e.set_defaults(func=cmd_eval)
 
     args = p.parse_args(argv)
-    # Expected failures print one line, not a traceback (docs/ADVERSARIAL_REVIEW.md O1).
+    # Expected failures print one line, not a traceback (docs/reviews/adversarial-review.md O1).
     try:
         return args.func(args)
     except (FileNotFoundError, RuntimeError, ValueError) as exc:

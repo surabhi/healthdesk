@@ -3,7 +3,7 @@
 # committed on its own, ahead of the code change. Expected topics were looked up by searching chunk
 # text for the exact abbreviation, never by ranking.
 # RULE: never tune settings, prompts or code on this file. Tune on dev.toml, then report here.
-# Drafted by Claude; reviewed by the user 2026-12-04 (docs/ABBREV_REVIEW.md): all 26 kept as written.
+# Drafted by Claude; reviewed by the user 2026-12-04 (docs/reviews/question-sets/abbrev.md): all 26 kept as written.
 # Not fully blind: the user had already seen how 4 of them did (eGFR, LDH, IMF, ESR).
 #
 # Same kinds as test.toml. What each group tests:

@@ -1,6 +1,6 @@
 """What produced a result: model ids, prompt versions, index build and package versions.
 
-Added for docs/ADVERSARIAL_REVIEW.md I8: "--model sonnet" is a floating alias and nothing recorded which
+Added for docs/reviews/adversarial-review.md I8: "--model sonnet" is a floating alias and nothing recorded which
 model, prompt or embedding package made an answer or an eval, so numbers couldn't be reproduced.
 """
 

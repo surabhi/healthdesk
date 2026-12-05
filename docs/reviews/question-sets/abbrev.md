@@ -1,6 +1,8 @@
 # healthdesk · Abbreviation set review sheet
 
-_Generated 2026-12-04 for `evals/abbrev.toml` (ADVERSARIAL_REVIEW.md, What's left item 5). No retriever or model output is shown. **Not fully blind:** Claude's summary of item 5 already told you how four questions did (eGFR, LDH, IMF, ESR). Judge each question on whether it is fair, not on whether it passed._
+> **What this is:** the worksheet the author marked by hand to review this question set before it was used. The instructions below are addressed to that reviewer; the `Verdict:` lines are the author's marks. Kept as filled in, as evidence that the held-out sets were checked before (or without) seeing results. See [the question-set reviews](../../README.md#question-set-reviews).
+
+_Generated 2026-12-04 for `evals/abbrev.toml` (adversarial-review.md, follow-up item 5). No retriever or model output is shown. **Not fully blind:** Claude's summary of item 5 already told you how four questions did (eGFR, LDH, IMF, ESR). Judge each question on whether it is fair, not on whether it passed._
 
 ## How to mark
 
@@ -10,7 +12,7 @@ For each question, fill in the `Verdict:` line with one of:
 - `edit: <what to change>`: for example `edit: reword to "..."`, `edit: expect Asthma only` or `edit: kind = not_in_corpus`.
 - `drop`: remove the question (say why if it's not obvious).
 
-Leave a line blank if you haven't decided yet. When you're done, tell Claude and it will apply your marks to the TOML file and record the review in ADVERSARIAL_REVIEW.md.
+Leave a line blank if you haven't decided yet. When you're done, tell Claude and it will apply your marks to the TOML file and record the review in the adversarial review.
 
 **What to judge**
 - Would a real person type this, worded like that? Is it ambiguous?

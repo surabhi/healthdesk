@@ -14,7 +14,7 @@ from .schemas import Answer
 class ClaudeError(RuntimeError):
     """A failed `claude -p` call. `retryable` is False when an identical second call can't help: the
     CLI is missing, the call timed out (a retry would double a 240 s wait), or the budget cap stopped
-    it (docs/ADVERSARIAL_REVIEW.md O3). Unreadable or invalid replies and API errors are retryable."""
+    it (docs/reviews/adversarial-review.md O3). Unreadable or invalid replies and API errors are retryable."""
 
     def __init__(self, message: str, retryable: bool = True) -> None:
         super().__init__(message)
@@ -28,7 +28,7 @@ ANSWER_SCHEMA = {
         "answer_markdown": {"type": "string"},
     },
     # No `cited` list: the citations are read from the answer text itself (cite_check), so a separate
-    # list only cost output tokens (docs/ADVERSARIAL_REVIEW.md O10).
+    # list only cost output tokens (docs/reviews/adversarial-review.md O10).
     "required": ["coverage", "answer_markdown"],
     "additionalProperties": False,
 }
@@ -41,7 +41,7 @@ ANSWER_SCHEMA = {
 #       loads no MCP servers; --setting-sources project stops the user's own settings, hooks and
 #       CLAUDE.md from changing the answer; --system-prompt replaces most of Claude Code's default
 #       prompt. NOT fully hermetic: the CLI still adds an agent preamble, an environment block (cwd,
-#       OS, date, git) and the account email (docs/ADVERSARIAL_REVIEW.md B3); --bare would drop them
+#       OS, date, git) and the account email (docs/reviews/adversarial-review.md B3); --bare would drop them
 #       but needs ANTHROPIC_API_KEY, which the subscription rule forbids. --json-schema makes the reply
 #       machine-checkable; --max-budget-usd caps one call; --no-session-persistence keeps these
 #       one-off sessions out of the session history.
@@ -113,7 +113,7 @@ def call_json(cmd: list[str], stdin: str, timeout: int = config.CLAUDE_TIMEOUT_S
             retryable=out.get("subtype") != "error_max_budget_usd",
         )
     # The model ids that actually answered: "--model sonnet" is a floating alias, so results record
-    # the resolved id (e.g. claude-sonnet-5-5) to stay reproducible (docs/ADVERSARIAL_REVIEW.md I8).
+    # the resolved id (e.g. claude-sonnet-5-5) to stay reproducible (docs/reviews/adversarial-review.md I8).
     return {**out["structured_output"], "_models": sorted((out.get("modelUsage") or {}).keys())}
 
 

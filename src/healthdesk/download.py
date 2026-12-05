@@ -85,7 +85,7 @@ def _prune() -> None:
 
 # WHAT: The MedlinePlus data date in a topics zip's file name, e.g. "2026-12-04".
 # WHY:  `refresh --file` takes any path; a wrong name used to become the index's source date and crash
-#       `ask` later on date.fromisoformat (docs/ADVERSARIAL_REVIEW.md O2). Raises ValueError instead.
+#       `ask` later on date.fromisoformat (docs/reviews/adversarial-review.md O2). Raises ValueError instead.
 # WHO CALLS: main.cmd_refresh.
 def date_from_name(zip_path: Path) -> str:
     m = ZIP_NAME.fullmatch(zip_path.name)
@@ -101,7 +101,7 @@ def date_from_name(zip_path: Path) -> str:
 
 
 # WHAT: Opens the XML inside the zip as a binary stream (for parse.iter_topics), and closes both the
-#       stream and the zip afterwards (docs/ADVERSARIAL_REVIEW.md O8).
+#       stream and the zip afterwards (docs/reviews/adversarial-review.md O8).
 # WHO CALLS: main.cmd_refresh.
 @contextmanager
 def open_xml(zip_path: Path) -> Iterator[IO[bytes]]:

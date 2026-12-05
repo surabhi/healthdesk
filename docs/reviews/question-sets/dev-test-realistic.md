@@ -1,6 +1,8 @@
 # healthdesk · Question-set review sheet
 
-_Generated 2026-12-04 for ADVERSARIAL_REVIEW.md, What's left item 1. **Blind:** no retriever or model output is shown, so your judgments stay independent of the system being measured._
+> **What this is:** the worksheet the author marked by hand to review this question set before it was used. The instructions below are addressed to that reviewer; the `Verdict:` lines are the author's marks. Kept as filled in, as evidence that the held-out sets were checked before (or without) seeing results. See [the question-set reviews](../../README.md#question-set-reviews).
+
+_Generated 2026-12-04 for the adversarial review, follow-up item 1. **Blind:** no retriever or model output is shown, so your judgments stay independent of the system being measured._
 
 ## How to mark
 
@@ -10,7 +12,7 @@ For each question, fill in the `Verdict:` line with one of:
 - `edit: <what to change>`: for example `edit: expect Heart Attack only` or `edit: reword to "..."` or `edit: coverage = covered`.
 - `drop`: remove the question (say why if it's not obvious).
 
-Leave a line blank if you haven't decided yet. When you're done, tell Claude and it will apply your marks to the TOML files and record the review in ADVERSARIAL_REVIEW.md.
+Leave a line blank if you haven't decided yet. When you're done, tell Claude and it will apply your marks to the TOML files and record the review in the adversarial review.
 
 **What to judge**
 - Is the wording something a real person would type? Is it ambiguous?

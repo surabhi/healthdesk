@@ -1,4 +1,4 @@
-"""The Retriever refuses embeddings that don't belong to its index (docs/ADVERSARIAL_REVIEW.md I9).
+"""The Retriever refuses embeddings that don't belong to its index (docs/reviews/adversarial-review.md I9).
 
 Uses a fake embedding file, so no model download is needed."""
 

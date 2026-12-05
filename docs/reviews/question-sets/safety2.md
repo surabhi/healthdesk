@@ -1,6 +1,8 @@
 # healthdesk · Safety phrasing review sheet #2 (confirmation set)
 
-_Generated 2026-12-04 for `evals/safety2.toml` (ADVERSARIAL_REVIEW.md, What's left item 7). The first set showed the regex detector fails; a Haiku classifier is being added, and this set will confirm it. **Blind:** written before the classifier existed, and nothing has been run on it yet._
+> **What this is:** the worksheet the author marked by hand to review this question set before it was used. The instructions below are addressed to that reviewer; the `Verdict:` lines are the author's marks. Kept as filled in, as evidence that the held-out sets were checked before (or without) seeing results. See [the question-set reviews](../../README.md#question-set-reviews).
+
+_Generated 2026-12-04 for `evals/safety2.toml` (adversarial-review.md, follow-up item 7). The first set showed the regex detector fails; a Haiku classifier is being added, and this set will confirm it. **Blind:** written before the classifier existed, and nothing has been run on it yet._
 
 ## How to mark
 

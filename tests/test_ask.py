@@ -1,4 +1,4 @@
-"""answer.ask outcomes and rendering (docs/ADVERSARIAL_REVIEW.md I6). Retrieval and Claude are mocked."""
+"""answer.ask outcomes and rendering (docs/reviews/adversarial-review.md I6). Retrieval and Claude are mocked."""
 
 from healthdesk import answer
 

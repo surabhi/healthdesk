@@ -5,7 +5,7 @@ labels every claim supported / partial / unsupported / meta. Cited claims are ju
 their cited chunks; uncited claims against all the chunks the answerer saw. The judge first runs on
 evals/judge_calibration.toml (claims with known labels), so every report says how far to trust it.
 
-Eval only: never called by `healthdesk ask`. Added for docs/ADVERSARIAL_REVIEW.md I1.
+Eval only: never called by `healthdesk ask`. Added for docs/reviews/adversarial-review.md I1.
 """
 
 import re

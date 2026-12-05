@@ -2,7 +2,7 @@
 # committed BEFORE the Haiku safety classifier existed, so its prompt can't have been fitted to these.
 # Measured with `make eval-safety SAFETY_SET=safety2` (the classifier makes one Haiku call per phrasing).
 # RULE: never tune the regex or the classifier prompt on this file.
-# Drafted by Claude; reviewed blind by the user 2026-12-04, before any run (docs/SAFETY2_REVIEW.md):
+# Drafted by Claude; reviewed blind by the user 2026-12-04, before any run (docs/reviews/question-sets/safety2.md):
 # all 32 kept as written. Situations, people and styles differ on purpose
 # from safety.toml: typos and texting style, third person, indirect crisis language.
 #

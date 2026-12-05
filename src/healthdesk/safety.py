@@ -1,6 +1,6 @@
 """Emergency and crisis detection: a fixed safety line that code puts first, whatever retrieval finds.
 
-Added for docs/ADVERSARIAL_REVIEW.md I3: before this, the 911/988 line depended on the question passing
+Added for docs/reviews/adversarial-review.md I3: before this, the 911/988 line depended on the question passing
 the retrieval floor and on the model following its prompt. "My lips are turning blue..." passed the floor
 by 0.007, and a held-out crisis question got 911 only in its second sentence.
 """

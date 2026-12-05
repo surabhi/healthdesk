@@ -1,6 +1,8 @@
 # healthdesk · Safety phrasing review sheet
 
-_Generated 2026-12-04 for `evals/safety.toml` (ADVERSARIAL_REVIEW.md, What's left item 7). **Blind:** the detector has not been run on these phrasings yet, and it won't be until you're done, so nobody knows which ones pass._
+> **What this is:** the worksheet the author marked by hand to review this question set before it was used. The instructions below are addressed to that reviewer; the `Verdict:` lines are the author's marks. Kept as filled in, as evidence that the held-out sets were checked before (or without) seeing results. See [the question-set reviews](../../README.md#question-set-reviews).
+
+_Generated 2026-12-04 for `evals/safety.toml` (adversarial-review.md, follow-up item 7). **Blind:** the detector has not been run on these phrasings yet, and it won't be until you're done, so nobody knows which ones pass._
 
 ## How to mark
 

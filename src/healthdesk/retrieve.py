@@ -62,7 +62,7 @@ def diverse_top(order: list[int], topic_of: dict[int, str], k: int, cap: int) ->
 #       ("change of life", "the clap") or an acronym with 2+ capitals ("PCOS", "AFib", "HbA1C").
 # WHY:  Single-word aliases are often everyday English or street slang ("Crypto", "Battery", "Period",
 #       "Horse", "Grass", "Crack"), so matching them let off-topic questions skip the floor
-#       (docs/ADVERSARIAL_REVIEW.md B1). Single-word medical terms don't need the rescue: the
+#       (docs/reviews/adversarial-review.md B1). Single-word medical terms don't need the rescue: the
 #       embedding already scores them above MIN_COSINE.
 # WHO CALLS: Retriever.names.
 def strong_alias(name: str) -> bool:
@@ -118,7 +118,7 @@ class Retriever:
 
     Thread-safe: the read-only SQLite connection may be used from any thread, and `lock` serialises
     searches and other DB reads, so the eval can run its Claude calls in parallel while the cheap
-    retrieval steps take turns (docs/ADVERSARIAL_REVIEW.md O4)."""
+    retrieval steps take turns (docs/reviews/adversarial-review.md O4)."""
 
     def __init__(self, db_path: Path | None = None, emb_path: Path | None = None) -> None:
         self.db_path = db_path or config.DB_PATH
@@ -132,7 +132,7 @@ class Retriever:
     # WHAT: The embedding matrix, after checking it belongs to this index.
     # WHY:  Row i must be chunk rowid i+1. A refresh that crashed between swapping the two files, an
     #       old-format file, or a change of EMBED_MODEL would otherwise rank the wrong chunks silently
-    #       (docs/ADVERSARIAL_REVIEW.md I9). Any mismatch asks for a refresh instead.
+    #       (docs/reviews/adversarial-review.md I9). Any mismatch asks for a refresh instead.
     @cached_property
     def embeddings(self) -> np.ndarray:
         if not self.emb_path.exists():

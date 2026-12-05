@@ -2,7 +2,7 @@
 # questions was run through retrieval or Claude. Expected topics were looked up by title and by
 # searching chunk text in SQLite, never by ranking.
 # RULE: never tune settings, prompts or code on this file. Tune on dev.toml, then report here.
-# Drafted by Claude; reviewed by the user 2026-12-04 (docs/QUESTION_REVIEW.md): all 37 kept as written.
+# Drafted by Claude; reviewed by the user 2026-12-04 (docs/reviews/question-sets/dev-test-realistic.md): all 37 kept as written.
 #
 # kinds are the same as dev.toml, plus:
 #   lexical        the key term is rare or an acronym, often only in body text (HELLP, MASLD, TSH):

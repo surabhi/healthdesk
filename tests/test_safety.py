@@ -1,4 +1,4 @@
-"""Emergency/crisis detection and the safety line in every ask() path (docs/ADVERSARIAL_REVIEW.md I3)."""
+"""Emergency/crisis detection and the safety line in every ask() path (docs/reviews/adversarial-review.md I3)."""
 
 import pytest
 

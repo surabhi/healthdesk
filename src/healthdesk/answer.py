@@ -27,7 +27,7 @@ EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 def redact_emails(text: str) -> tuple[str, int]:
     """Removes email addresses from the model's answer. `claude -p` puts the account email into
-    every call's context (docs/ADVERSARIAL_REVIEW.md B3) and MedlinePlus summaries contain none, so
+    every call's context (docs/reviews/adversarial-review.md B3) and MedlinePlus summaries contain none, so
     any address in an answer is leaked context. Returns (text, number removed)."""
     return EMAIL.subn("[email removed]", text)
 
@@ -39,7 +39,7 @@ NOT_COVERED = (
 CLAUDE_FAILED = "healthdesk couldn't get an answer from Claude right now. Try again in a moment."
 
 
-# How one ask ended (docs/ADVERSARIAL_REVIEW.md I6): answered fully or in part; refused by the retrieval
+# How one ask ended (docs/reviews/adversarial-review.md I6): answered fully or in part; refused by the retrieval
 # floor (no Claude call) or by the model; ungrounded (claimed coverage but no valid citation); or
 # Claude failed (only returned for emergency/crisis questions, which still get their safety line).
 OUTCOMES = ("answered", "partial", "refused_floor", "refused_model", "ungrounded", "claude_failed")
@@ -56,7 +56,7 @@ class AskResult:
     saved_to: Path | None = None
     # The model's answer text only (citations checked; no title, sources or footer). Empty when the
     # retrieval floor answered "not covered" without calling Claude. The eval checks this, not
-    # `markdown`, because the footer always says "clinician" (docs/ADVERSARIAL_REVIEW.md B2).
+    # `markdown`, because the footer always says "clinician" (docs/reviews/adversarial-review.md B2).
     answer_text: str = ""
     redactions: int = 0  # email addresses removed from the answer (redact_emails); should always be 0
     sources: list[str] = field(default_factory=list)  # the chunk texts sent as [C1], [C2]... (for the judge)
@@ -78,7 +78,7 @@ TITLE_MAX = 80
 def title(question: str) -> str:
     """The answer's `##` heading: the question on one line, cut at a word boundary after TITLE_MAX
     characters, so a long question (or one with instructions appended) doesn't become a paragraph-long
-    heading (docs/ADVERSARIAL_REVIEW.md O11). The full question is still what the model gets."""
+    heading (docs/reviews/adversarial-review.md O11). The full question is still what the model gets."""
     q = " ".join(question.split())
     if len(q) <= TITLE_MAX:
         return q
@@ -119,7 +119,7 @@ def render(question: str, text: str, hits: list[Hit], cited: list[str], meta: di
         by_topic.setdefault(hits[int(cid[1:]) - 1].topic_id, []).append(cid)
     if by_topic and not covered:
         # A refusal that names nearby topics: list them as what they are, not as sources of an answer,
-        # and without read-more links or related topics (docs/ADVERSARIAL_REVIEW.md I6).
+        # and without read-more links or related topics (docs/reviews/adversarial-review.md I6).
         rows = _topic_rows(list(by_topic))
         lines += ["**Closest MedlinePlus topics** (they don't answer this question)"]
         for tid, ids in by_topic.items():
@@ -158,7 +158,7 @@ def render(question: str, text: str, hits: list[Hit], cited: list[str], meta: di
 #       short hash of the question, never the question's words.
 # WHY:  Health questions are sensitive ("I have chest pain right now...", "I want to kill myself"), so
 #       nothing is kept on disk by default, and a folder listing doesn't reveal what was asked
-#       (docs/ADVERSARIAL_REVIEW.md I10). The file itself still contains the question and answer.
+#       (docs/reviews/adversarial-review.md I10). The file itself still contains the question and answer.
 # WHO CALLS: ask, when save=True.
 def _save(question: str, markdown: str) -> Path:
     config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -177,7 +177,7 @@ def _with_banner(line: str, text: str) -> str:
 #       parallel with retrieval) decide together whether the fixed 911/988 line leads the answer. It
 #       does on every path (answered, refused by the floor, or Claude failing), so it never depends on
 #       retrieval or the answering model; with the classifier down, the regex still decides
-#       (docs/ADVERSARIAL_REVIEW.md I3, item 7). The retrieval floor skips Claude for questions
+#       (docs/reviews/adversarial-review.md I3, item 7). The retrieval floor skips Claude for questions
 #       MedlinePlus doesn't cover. A failed Claude call is retried once, unchanged, only when a
 #       retry can help: not after a timeout, a budget stop or a missing CLI (review O3; PLAN §7's "retry
 #       with the error message" isn't implemented).

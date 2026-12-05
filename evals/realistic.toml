@@ -1,9 +1,9 @@
 # healthdesk REALISTIC mix: how much of an everyday mix of health questions MedlinePlus Health Topics
-# can answer (docs/ADVERSARIAL_REVIEW.md I7). Held out like test.toml: never tune on it.
+# can answer (docs/reviews/adversarial-review.md I7). Held out like test.toml: never tune on it.
 #
 # Written 2026-12-04 by Claude, modelled on common kinds of consumer health questions (medicines,
 # symptoms, conditions, test results, everyday prevention), NOT sampled from real search logs, so the
-# mix is a guess. Reviewed by the user 2026-12-04 (docs/QUESTION_REVIEW.md): all 20 kept as written.
+# mix is a guess. Reviewed by the user 2026-12-04 (docs/reviews/question-sets/dev-test-realistic.md): all 20 kept as written.
 #
 # expect_coverage was decided BEFORE any run, by searching the index text in SQLite for the key facts:
 #   covered      a topic answers it: the answer must be answered (fully or in part) with valid citations

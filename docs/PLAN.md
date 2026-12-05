@@ -1,6 +1,8 @@
 # healthdesk: Cited Health Q&A over MedlinePlus (RAG) · Planning Doc
 
-_Created 2026-12-03 · v1.1 (2026-12-04): renamed to healthdesk; standalone project; MVP scope only; English only · Status: **MVP built 2026-12-04** (see §16 for results and what changed while building) · Uses the `claude -p` pattern of `../news-digest` and `../recall-watchdog` but shares no code with them · **Audience: adults**_
+_Created 2026-12-03 · v1.1 (2026-12-04): renamed to healthdesk; standalone project; MVP scope only; English only · Status: **MVP built 2026-12-04** (see §16 for results and what changed while building) · Uses the same `claude -p` pattern as the author's other projects but shares no code with them · **Audience: adults**_
+
+> **Reading this doc:** this is the original plan, kept and updated while building. Sections 0–12 describe what was planned; §16 records what changed during the build and the review that followed. Intermediate numbers in §16 are superseded: the current design, layout and results are in the [README](../README.md), and the review is in [reviews/adversarial-review.md](reviews/adversarial-review.md).
 
 ## 0. MVP scope
 
@@ -9,7 +11,7 @@ This plan is the **MVP only**. The project is **standalone**: it does not depend
 | MVP (build this) | Not in the MVP (ideas only, not planned) |
 |---|---|
 | Download + parse the MedlinePlus Health Topics XML (English), section-aware chunking, SQLite FTS5 (BM25) + local embeddings, hybrid retrieval with reciprocal rank fusion | Query rewriting, LLM reranking |
-| `healthdesk ask "..."`: one `claude -p` call (Sonnet) that answers **only** from the retrieved chunks, with citations, and says "not covered" when it should | LLM-judge faithfulness scoring |
+| `healthdesk ask "..."`: one `claude -p` call (Sonnet) that answers **only** from the retrieved chunks, with citations, and says "not covered" when it should | LLM-judge faithfulness scoring (added after the build: review I1, §16) |
 | Citation checker (code) + "not covered" path | Model comparisons beyond the embedding ablation |
 | ~30-question gold set: retrieval hit@k and refusal checks | — |
 
@@ -30,7 +32,7 @@ Why build it:
 
 | Decision | Choice | Why |
 |---|---|---|
-| LLM access | `claude -p` only (subscription login), `ANTHROPIC_API_KEY` removed from env | Same rule as every project here |
+| LLM access | `claude -p` only (subscription login), `ANTHROPIC_API_KEY` removed from env | Same rule as the author's other projects; no API billing |
 | Data | MedlinePlus Health Topics XML, **English only** (no Spanish) | Free, no key, public domain summaries, updated Tue–Sat |
 | What gets indexed | **Only public-domain fields** (§5.2) | Licensed content (A.D.A.M., drug monographs) can't be redistributed |
 | Search | SQLite FTS5 (built into Python) + `fastembed` local embeddings, fused with RRF | No server, no brew installs, no paid embeddings API |
@@ -39,7 +41,7 @@ Why build it:
 | Agents | **None**, just a pipeline | A RAG project should show retrieval skill, not agent count |
 | Environment | Plain `.venv` (python3.12 + `pip install -e .`), no `uv`, no brew | Same setup as recall-watchdog |
 | Output | Markdown answer to stdout; a copy in `output/` only with `--save` (review I10) | On-demand CLI, like the other projects; health questions are sensitive |
-| Repo | Local git only until the user asks for a remote | Same as the other projects |
+| Repo | Local git while building; published once reviewed | Same as the author's other projects |
 
 
 ## 2. Architecture
@@ -181,6 +183,8 @@ _Source: MedlinePlus, National Library of Medicine (data from 2026-12-03). Gener
 
 ## 9. Project layout
 
+_The planned layout. Prompts later moved into `src/healthdesk/prompts/` and more eval sets were added; see the README for the current one._
+
 ```
 healthdesk/
   pyproject.toml            # deps: httpx, pydantic, fastembed, numpy; dev: pytest
@@ -216,7 +220,7 @@ healthdesk/
 |---|---|---|
 | Retrieval hit@10 (expected topic in top 10) | ≥ 90% | Code, no LLM |
 | MRR of expected topic | report it | Code |
-| BM25-only vs vector-only vs hybrid | hybrid best or tied | Code: the **ablation table is a resume talking point** |
+| BM25-only vs vector-only vs hybrid | hybrid best or tied | Code: an ablation table |
 | Refusal accuracy on out-of-scope | 100% | Code checks `covered` |
 | Citation validity (all ids real) | 100% | Code |
 | Faithfulness (each sentence supported by its cited chunk) | hand check of 10 answers | Read the answer next to its cited chunks |
@@ -250,11 +254,11 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 | 4 | README, `eval` command, commit | MVP done (§0) |
 
 
-## 13. Resume talking points
-- Built a **hybrid RAG** system (BM25 + dense embeddings, reciprocal rank fusion) over ~1,000 NIH health topics, with **no vector DB and no API keys**.
-- **Grounded generation with verified citations:** the model cites chunk ids that code checks and renders, so it can't make up sources.
-- **An eval harness with a held-out set:** topic-level hit@3/5/10 with confidence intervals, MRR, and per-kind breakdowns across BM25, vector and hybrid, plus refusal, advice and emergency checks. It is honest about what about 30 questions can and can't show: on held-out rare-term questions BM25 rescued misses that embeddings-only made, but the intervals overlap. Don't claim "hybrid wins".
-- **License-aware ingestion:** indexes only public-domain fields and keeps attribution.
+## 13. What the project is meant to show
+- **Hybrid retrieval** (BM25 + dense embeddings, reciprocal rank fusion) over ~1,000 NIH health topics, with no vector DB and no API key, evaluated separately from generation.
+- **Grounded generation with verified citations:** the model cites chunk ids that code checks and renders, so it can't make up sources or links.
+- **Evals that can fail:** a tuning set plus held-out sets committed before the code they test, topic-level hit@k with confidence intervals, an ablation across BM25, embeddings and hybrid, code checks on every answer, and a calibrated claim-level faithfulness judge. About 30 questions per set can show a direction, not a proven win: the README says so.
+- **Safety and licensing handled in code:** a fixed 911/988 line on every path, and only public-domain fields indexed, with attribution.
 
 ## 14. Decisions (2026-12-04)
 - Name **healthdesk**; **English only**; **standalone** (no link to any other project); **MVP only**, no chat mode.
@@ -270,7 +274,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 | People treat answers as medical advice | Safety footer, no personal dosing/diagnosis, redirect to clinicians |
 | An emergency or crisis question gets a weak or late safety message | `safety.py` puts a fixed 911/988 line first, from code, on every path (review I3) |
 | `fastembed`/`onnxruntime` install fails on this Mac | Fall back to BM25-only (still a working RAG) and note it in the eval table |
-| MedlinePlus is US-focused (the user is in Canada) | Note it in the README; Health Canada pages could be a later second source |
+| MedlinePlus is US-focused (the author is in Canada) | Note it in the README; Health Canada pages could be a later second source |
 | `claude -p` isn't hermetic: even with `--system-prompt`, `--tools ""`, `--strict-mcp-config` and `--setting-sources project`, the CLI adds an agent preamble, an environment block (cwd, OS, date, git status) and the account email (found in review B3, 2026-12-04) | Known limit of the subscription-only rule (`--bare` would fix it but needs an API key). Prompt rule 5 tells the model to ignore that context; `answer.redact_emails` removes any email address from answers; the eval fails an answer that needed a redaction |
 
 ## 16. Build results and changes (2026-12-04)

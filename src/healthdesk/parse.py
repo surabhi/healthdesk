@@ -18,7 +18,7 @@ from .schemas import Link, Topic
 #       which is noise for retrieval. On 2026-12-04 all 1,264 such blocks were agency lines of at most
 #       96 characters, 932 with an "XYZ:" prefix and 332 without, so a prefix rule would have kept a
 #       quarter of them. A longer one is kept as normal text and counted, so a change in how NLM uses
-#       the markup is reported by `refresh` instead of losing text silently (docs/ADVERSARIAL_REVIEW.md O6).
+#       the markup is reported by `refresh` instead of losing text silently (docs/reviews/adversarial-review.md O6).
 AGENCY_LINE_MAX = 120
 
 

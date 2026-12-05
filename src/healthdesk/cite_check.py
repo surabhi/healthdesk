@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 CITE = re.compile(r"\[(C\d+)\]")
 # Any citation-like group: [C1], [C1, C2], [C1; C2], [C1 C2], [C1-C3], [C1–C3], [c1], (C1), (C1, C2).
-# Normalised to [C1][C2]... before checking (docs/ADVERSARIAL_REVIEW.md I4).
+# Normalised to [C1][C2]... before checking (docs/reviews/adversarial-review.md I4).
 CITE_ANY = re.compile(r"[\[(]\s*(c\d+(?:\s*(?:[,;]|\s|[-–—]|and)\s*c?\d+)*)\s*[\])]", re.I)
 # Links the model wrote itself: [text](url), <url>, bare http(s):// or www. addresses. Every real link
 # in an answer comes from the index, so any link in the model's text is removed (review I5).

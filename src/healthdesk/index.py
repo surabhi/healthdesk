@@ -143,7 +143,7 @@ def build(
 #       else None (also None when there is no readable current index).
 # WHY:  MIN_TOPICS alone let a 10% loss (1,015 -> 910 topics) through silently; a sudden drop is more
 #       likely a parsing or download problem than NLM retiring a tenth of its pages
-#       (docs/ADVERSARIAL_REVIEW.md O5). `refresh --force` accepts it.
+#       (docs/reviews/adversarial-review.md O5). `refresh --force` accepts it.
 # WHO CALLS: build.
 def _sudden_drop(current_db: Path, n_topics: int, n_chunks: int) -> str | None:
     if not current_db.exists():

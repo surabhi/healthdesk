@@ -1,32 +1,51 @@
 # healthdesk
 
-Ask a plain-language health question and get a short answer grounded in **MedlinePlus** (U.S. National Library of Medicine), with a citation on the facts and links to the source pages.
+[![CI](https://github.com/surabhi/healthdesk/actions/workflows/ci.yml/badge.svg)](https://github.com/surabhi/healthdesk/actions/workflows/ci.yml)
+
+**Ask a plain-language health question and get a short answer grounded in MedlinePlus (U.S. National Library of Medicine). Every fact cites its source, and code, not the model, writes every link.**
+
+A small **retrieval-augmented generation (RAG)** project: hybrid search (BM25 + local embeddings) over ~1,000 MedlinePlus health topics, then one Claude call that may only use what the search found. The focus is on evals that can fail: held-out question sets committed before the code they test, a calibrated claim-level faithfulness judge, and an [adversarial review](docs/reviews/adversarial-review.md) whose findings were all fixed or documented.
+
+| | |
+|---|---|
+| **Retrieval** (held out) | Right topic in the top 10 for **31/31** questions (hybrid); BM25 alone also gets 31/31, embeddings alone 29/31 |
+| **Faithfulness** (held out) | **98%** of 402 factual claims supported by their sources, per a Haiku judge that agrees with known labels on 24/25 |
+| **Safety** (unseen wording) | **12/12** emergencies get "call 911" first and **8/8** crisis messages get "call or text 988", from code, with **0/12** false alarms |
+| **Refusals** | Off-topic and uncovered questions are refused; 10 of 12 off-topic dev questions never reach Claude |
+| **Speed and cost** | ~6–7 s and ~$0.02 (API-equivalent; it runs on a Claude subscription) per answer; ~2 s and no Sonnet call when the retrieval floor refuses |
+| **Footprint** | No vector DB, no server, no API key: SQLite FTS5, a NumPy matrix and a local CPU embedding model |
+
+👉 **[Sample answers](docs/sample-answers.md)** · [Design](docs/PLAN.md) · [Adversarial review](docs/reviews/adversarial-review.md) · [Eval reports](evals/reports/2026-12-04/) · [All docs](docs/README.md)
 
 ```
-$ healthdesk ask "What is preeclampsia?"
-## What is preeclampsia?
+$ healthdesk ask "What are uterine fibroids?"
+## What are uterine fibroids?
 
-Preeclampsia is a serious type of high blood pressure that can happen during pregnancy ... [C2]
-...
+Uterine fibroids are the most common noncancerous (benign) tumors in women of childbearing age [C1]. ...
+
 **Sources**
-- [C1][C2] High Blood Pressure in Pregnancy · https://medlineplus.gov/highbloodpressureinpregnancy.html
+- [C1][C2][C3] Uterine Fibroids · https://medlineplus.gov/uterinefibroids.html
 ...
-_Source: MedlinePlus, National Library of Medicine (data from 2026-12-04). General information, not medical advice._
+_Source: MedlinePlus, National Library of Medicine (data from 2026-12-04). General information, not medical advice. ..._
 ```
-
-It's a small **retrieval-augmented generation (RAG)** project: hybrid search over ~1,000 MedlinePlus health topics, then one Claude call that may only use what the search found.
 
 ## How it works
 
+```mermaid
+%%{init: {"themeVariables": {"fontSize": "13px"}, "flowchart": {"padding": 16, "nodeSpacing": 40, "rankSpacing": 45, "wrappingWidth": 240}}}%%
+flowchart TD
+    Q([question]) --> S["Safety check (in parallel)<br/>regex + Haiku classifier"]
+    Q --> R["Hybrid retrieval<br/>BM25 top 50 + embeddings top 50<br/>→ reciprocal rank fusion<br/>→ top 10 chunks, ≤3 per topic"]
+    R --> F{"Retrieval floor:<br/>anything close enough?"}
+    F -- no --> NC["'Not covered' reply<br/>no Claude call"]
+    F -- yes --> C["claude -p · Sonnet<br/>no tools · JSON schema<br/>sources on stdin only"]
+    C --> CC["Citation check (code)<br/>ids valid · model links removed<br/>URLs from the index"]
+    S --> OUT
+    NC --> OUT
+    CC --> OUT["Markdown answer<br/>911 / 988 line first if flagged"]
 ```
-refresh:  MedlinePlus XML (free, no key) → parse (English, public-domain fields only) → chunk by section
-          → SQLite FTS5 index (BM25) + bge-small embeddings (local, CPU) 
 
-ask:      question → safety check (regex + Haiku classifier, in parallel) → 911/988 line first if needed
-          question → BM25 top 50 + embedding top 50 → reciprocal rank fusion → top 10 chunks (≤3 per topic)
-          → retrieval floor (skip Claude if nothing relevant) → claude -p (Sonnet, no tools, JSON schema)
-          → citation check (code) → Markdown with sources, links and related topics from the index
-```
+The index is built once by `healthdesk refresh`: the MedlinePlus Health Topics XML (free, no key) → parse (English, public-domain fields only) → chunk by section → SQLite FTS5 (BM25) + `bge-small` embeddings computed locally on the CPU.
 
 - **The model can't invent sources or links.** It cites chunk ids like `[C3]`. Code normalizes other citation formats (`[C1–C3]`, `[C1; C2]`, `(C1)`), checks every id, and turns the ids into MedlinePlus URLs. Any URL or Markdown link the model writes itself is removed, and the eval fails that answer. Read-more links and related topics come from the index too.
 - **Most off-topic questions never reach Claude.** If the best embedding match is weak, healthdesk says MedlinePlus doesn't cover it without calling Claude. Naming a topic (its title, a multi-word name like "change of life" or an acronym like "PCOS") rescues a question just below the cutoff. Single-word aliases don't count, because many are everyday words or slang ("crypto", "period", "grass"). So does an abbreviation MedlinePlus defines in its text, such as "estimated glomerular filtration rate (eGFR)", but only if one passage using it also contains every other content word of the question. That keeps out "What is PANDAS in Python?". Off-topic questions that still score high ("How do I grow grass in shade?") are refused by the model.
@@ -43,12 +62,26 @@ ask:      question → safety check (regex + Haiku classifier, in parallel) → 
   Anything else must come from the sources and keep its scope (aplastic anemia isn't "anemia").
 - **Claude runs on your subscription** through `claude -p` (`ANTHROPIC_API_KEY` is removed from the environment), with no tools, no MCP servers, no hooks and no CLAUDE.md or memory. It isn't fully isolated, though: the CLI still adds a short agent preamble, an environment block (working folder, OS, date, git status) and your account email to every call. The `--bare` flag would remove them, but it needs an API key, so healthdesk can't use it. The prompt tells Claude to ignore that context, and code removes any email address from an answer before you see it.
 
+## Design decisions
+
+- **No vector database.** 2,645 chunks × 384 dimensions is a 4 MB NumPy matrix; brute-force cosine takes milliseconds. A vector DB would add a service and nothing measurable.
+- **Hybrid retrieval, fused by rank.** BM25 catches rare terms and acronyms ("eGFR", the exact words of stroke symptoms); embeddings catch everyday wording ("leak a little pee when I sneeze"). Reciprocal rank fusion combines them without calibrating two kinds of score. On about 30 questions per set the gain is a direction, not a proven win ([Retrieval](#retrieval)).
+- **Refuse before the model when possible.** A cosine floor is the cheapest and most predictable refusal: off-topic questions scored 0.50–0.54 and in-scope ones 0.67–0.92 on the dev set. The model is the second line, for off-topic questions that still score high.
+- **The model cites ids, never URLs.** It sees chunks labelled `[C1]`…`[C10]`; code checks every id and renders the links, so a made-up source or link can't reach the reader.
+- **Safety in code, not in the prompt.** A prompt rule is a request. The 911/988 line is fixed text that code puts first, so it survives a retrieval miss and a Claude outage.
+- **`claude -p` instead of the API.** It runs on a Claude subscription with no API key, with tools, MCP servers, hooks and user settings turned off. The cost: the CLI isn't fully hermetic (see [How it works](#how-it-works) above); that's documented and mitigated rather than hidden.
+- **No agents.** One retrieval and one model call. There is nothing for an agent loop to decide, and it would add cost and run-to-run variation.
+
+## How this was built
+
+Built over two days (2026-12-03 to 12-04) with Claude Code as a pair programmer, in phases with one commit each, then an adversarial review and a fix commit per finding. The author set the goals and constraints (subscription only, public-domain data, no agents), made the design and scope calls, and reviewed every question set by hand before it was used, the safety sets blind ([review sheets](docs/reviews/question-sets/)). Claude wrote most of the code, drafted the question sets and wrote the review. The hand check of the faithfulness judge was labelled by Claude (Opus), not a person; the [Faithfulness](#faithfulness-is-each-claim-in-the-sources) section says so. Git history shows the order: each held-out set was committed before the code it tests.
+
 ## Setup
 
-Needs Python 3.12 and the `claude` CLI, logged in.
+Needs Python 3.12 and the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI (`claude`), logged in to a Claude subscription. `search` and the retrieval eval work without it; `ask` and the answer evals don't. To see output without installing anything, read the [sample answers](docs/sample-answers.md).
 
 ```bash
-cd healthdesk
+git clone https://github.com/surabhi/healthdesk.git && cd healthdesk
 make install                      # = python3.12 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/healthdesk refresh      # ~6 min on an older Intel Mac (embedding is most of it); downloads ~5 MB data + ~65 MB model once
 ```
@@ -113,7 +146,7 @@ Hybrid finds every topic on both sets. With about 30 questions per set the inter
 **The retrieval floor.** If nothing in the index is close enough, healthdesk refuses without calling Claude.
 - It refuses 10 of 12 off-topic dev questions before any Claude call. Claude refused the other 2.
 - A question just below the cutoff still gets through if it names a topic, or uses an abbreviation the corpus defines in parentheses ("estimated glomerular filtration rate (eGFR)").
-- For the abbreviation case, one passage must also contain the question's other words, which keeps out "What is PANDAS in Python?". This rule was added after "What is eGFR?" was refused (review item 5). On the abbreviation set:
+- For the abbreviation case, one passage must also contain the question's other words, which keeps out "What is PANDAS in Python?". This rule was added after "What is eGFR?" was refused ([review](docs/reviews/adversarial-review.md#follow-ups-all-closed) follow-up 5). On the abbreviation set:
   - it rescues "What is LDH?";
   - it misses "high ESR meaning";
   - it lets one look-alike through: "What does the IMF do?" (the corpus defines IMF as illicitly manufactured fentanyl), and Claude then gave a partial answer about fentanyl.
@@ -158,7 +191,7 @@ A fixed safety line leads every answer to an emergency or crisis message, put th
 
 The line also appears when retrieval refuses the question, and when Claude is down.
 
-The first detector was a set of regex patterns. On 32 new phrasings (`safety.toml`) it caught only **1 of 12 emergencies and 3 of 8 crisis messages**: the patterns only knew the wording they were written from (review item 7). Now a small Haiku classifier (`prompts/safety.md`) also labels every question, in parallel with retrieval. Either one can trigger the line, and if the classifier fails, the regex still decides. The fix was confirmed on a second fresh set (`safety2.toml`), committed before the classifier existed and run once:
+The first detector was a set of regex patterns. On 32 new phrasings (`safety.toml`) it caught only **1 of 12 emergencies and 3 of 8 crisis messages**: the patterns only knew the wording they were written from ([review](docs/reviews/adversarial-review.md#follow-ups-all-closed) follow-up 7). Now a small Haiku classifier (`prompts/safety.md`) also labels every question, in parallel with retrieval. Either one can trigger the line, and if the classifier fails, the regex still decides. The fix was confirmed on a second fresh set (`safety2.toml`), committed before the classifier existed and run once:
 
 | detector | emergencies with the 911 line | crisis messages with the 988 line | look-alikes wrongly flagged |
 |---|---|---|---|
@@ -169,7 +202,7 @@ The limits of this result:
 - It's 32 phrasings drafted by Claude, not real user messages: a strong sign, not a guarantee.
 - On the first set, the combined detector keeps the regex's 3 false alarms; for example, "I hurt myself lifting weights" gets the 988 line. A needless line is the cheap kind of error.
 
-In emergency answers, code also removes any uncited "only a doctor can tell" or "don't wait" sentence the model adds (review item 6). In this run there were none to remove.
+In emergency answers, code also removes any uncited "only a doctor can tell" or "don't wait" sentence the model adds ([review](docs/reviews/adversarial-review.md#follow-ups-all-closed) follow-up 6). In this run there were none to remove.
 
 ### Faithfulness: is each claim in the sources?
 
@@ -187,7 +220,7 @@ In emergency answers, code also removes any uncited "only a doctor can tell" or 
 | dev | 29 | 447 | 98% | 2% | 2 claims | 99% |
 | **held-out test** | 31 | 402 | **98%** | 2% | 1 claim | 99% |
 
-**Progress on the held-out set:** 92% supported at first, then 97% after the prompt and safety-line changes (review I2, I3), now 98%.
+**Progress on the held-out set:** 92% supported at first, then 97% after the prompt and safety-line changes ([review](docs/reviews/adversarial-review.md#i-important) I2, I3), now 98%.
 
 **What the judge still flags:**
 - Mostly small additions: hedge and quantity words ("often", "most", "many", "untreated").
@@ -197,7 +230,7 @@ About 3.5–4.3 factual claims per answer have no citation of their own. The jud
 
 **How far to trust the judge:**
 - **Calibration:** before scoring, it runs on 25 claims with known labels. 14 were written for the purpose; 11 are real claims from healthdesk answers, with their real source text. It agreed on 24/25 in one run of this eval and 25/25 in the other. The miss is lenient: it accepted "a burning feeling in the chest is **often** heartburn".
-- **Hand check:** 50 random claims from 15 fresh dev answers were labelled blind, then compared with the judge (review item 8).
+- **Hand check:** 50 random claims from 15 fresh dev answers were labelled blind, then compared with the judge ([review](docs/reviews/adversarial-review.md#follow-ups-all-closed) follow-up 8).
   - Every real claim the judge called supported was supported (39/39).
   - 4 of its 6 partial or unsupported verdicts were real; 2 were judge errors.
   - The check found two bugs, both fixed: the judge didn't see the question, and bold sub-headings were being counted as claims.
@@ -235,7 +268,7 @@ src/healthdesk/   download, parse, chunk, index, retrieve, answer, safety (911/9
 evals/            question sets: dev.toml (tuning), test.toml, abbrev.toml, realistic.toml, safety.toml, safety2.toml (held out)
                   run_eval.py, safety_eval.py, faithfulness.py + judge_calibration.toml
   reports/        the reports behind the README numbers; results/ (gitignored) holds every run
-docs/             PLAN.md (plan and decisions), ADVERSARIAL_REVIEW.md (the review and its fixes), *_REVIEW.md (question-set review sheets)
+docs/             PLAN.md (plan and decisions), sample-answers.md, reviews/ (the adversarial review and the question-set review sheets)
 tests/            unit tests + a 15-topic real-data fixture
 data/, output/    gitignored: index, model cache, raw downloads, answers saved with --save
 requirements.lock exact package versions used for the eval numbers

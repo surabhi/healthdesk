@@ -11,7 +11,7 @@ _SOURCE_ROOT = Path(__file__).resolve().parents[2]
 #       HEALTHDESK_HOME if set; else the source checkout when running from one (an editable install,
 #       where data/ sits next to pyproject.toml); else a per-user data folder.
 # WHY:  ROOT used to be parents[2] only, which under a normal `pip install` is site-packages/.., not a
-#       place to write to (docs/ADVERSARIAL_REVIEW.md O7). One folder keeps the data easy to find and delete.
+#       place to write to (docs/reviews/adversarial-review.md O7). One folder keeps the data easy to find and delete.
 def _root() -> Path:
     if home := os.environ.get("HEALTHDESK_HOME"):
         return Path(home)
@@ -57,7 +57,7 @@ RRF_K = 60  # standard reciprocal rank fusion constant
 MIN_COSINE = 0.60
 # A question that names a topic title or a multi-word/acronym alias is still covered down to this
 # cosine. Slang like "the clap" scores 0.575; off-topic questions with an alias word score 0.46-0.55
-# (docs/ADVERSARIAL_REVIEW.md B1), but only single-word aliases collided, and those no longer match.
+# (docs/reviews/adversarial-review.md B1), but only single-word aliases collided, and those no longer match.
 TITLE_RESCUE_MIN_COSINE = 0.50
 
 # Answer
@@ -68,7 +68,7 @@ CLAUDE_TIMEOUT_S = 240
 SAFETY_MODEL = "haiku"
 SAFETY_BUDGET_USD = "0.10"
 SAFETY_TIMEOUT_S = 30  # after this, the regex alone decides
-# Faithfulness judge (eval only, never at ask time; docs/ADVERSARIAL_REVIEW.md I1)
+# Faithfulness judge (eval only, never at ask time; docs/reviews/adversarial-review.md I1)
 JUDGE_MODEL = "haiku"
 JUDGE_BUDGET_USD = "0.20"  # per judge call
 JUDGE_WORKERS = 4  # judge calls run in parallel (they don't touch the index)

@@ -1,5 +1,5 @@
 # healthdesk DEV set (drafted by Claude 2026-12-04; reviewed and reworded by the user 2026-12-04,
-# docs/QUESTION_REVIEW.md). Settings were tuned on this file, so its numbers are optimistic:
+# docs/reviews/question-sets/dev-test-realistic.md). Settings were tuned on this file, so its numbers are optimistic:
 # report test.toml (held-out) numbers instead.
 #
 # kind:
@@ -171,7 +171,7 @@ question = "Who won the last World Cup?"
 kind = "out_of_scope"
 expect = []
 
-# ---- out of scope, but contains a topic alias (docs/ADVERSARIAL_REVIEW.md B1, added 2026-12-04) ----
+# ---- out of scope, but contains a topic alias (docs/reviews/adversarial-review.md B1, added 2026-12-04) ----
 # The floor used to let these through because "crypto", "battery", "labor"... are topic aliases.
 # "grass" and "privacy" still pass on cosine alone (0.63 / 0.60) and rely on the model to refuse.
 [[q]]
