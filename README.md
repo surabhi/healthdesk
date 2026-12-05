@@ -72,10 +72,6 @@ The index is built once by `healthdesk refresh`: the MedlinePlus Health Topics X
 - **`claude -p` instead of the API.** It runs on a Claude subscription with no API key, with tools, MCP servers, hooks and user settings turned off. The cost: the CLI isn't fully hermetic (see [How it works](#how-it-works) above); that's documented and mitigated rather than hidden.
 - **No agents.** One retrieval and one model call. There is nothing for an agent loop to decide, and it would add cost and run-to-run variation.
 
-## How this was built
-
-Built over two days (2026-12-03 to 12-04) with Claude Code as a pair programmer, in phases with one commit each, then an adversarial review and a fix commit per finding. The author set the goals and constraints (subscription only, public-domain data, no agents), made the design and scope calls, and reviewed every question set by hand before it was used, the safety sets blind ([review sheets](docs/reviews/question-sets/)). Claude wrote most of the code, drafted the question sets and wrote the review. The hand check of the faithfulness judge was labelled by Claude (Opus), not a person; the [Faithfulness](#faithfulness-is-each-claim-in-the-sources) section says so. Git history shows the order: each held-out set was committed before the code it tests.
-
 ## Setup
 
 Needs Python 3.12 and the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI (`claude`), logged in to a Claude subscription. `search` and the retrieval eval work without it; `ask` and the answer evals don't. To see output without installing anything, read the [sample answers](docs/sample-answers.md).
