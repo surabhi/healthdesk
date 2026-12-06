@@ -245,7 +245,7 @@ The diagram in the [README](../README.md#how-it-works) shows the same flow.
 
 > **The model writes sentences. Code does everything that must be right.**
 
-Code decides when to show 911 or 988. It writes every link and checks every citation id. It decides when a question isn't covered. The model is asked to behave, and code checks anyway. When you're unsure how to fix something, prefer a fix in code over a new sentence in the prompt. A prompt rule is a request; code is a guarantee.
+Code places the fixed 911/988 line first and keeps it there on every path. The decision to show it comes from a regex in code and a small Haiku classifier: either can trigger it, and the regex works alone if the classifier fails. The answering model never controls it. Code writes every link and checks every citation id. The retrieval floor refuses most off-topic questions before any model call. The model refuses the rest. The model is asked to behave, and code checks anyway. When you're unsure how to fix something, prefer a fix in code over a new sentence in the prompt. A prompt rule is a request; code is a guarantee.
 
 ---
 
@@ -482,7 +482,7 @@ make test-slow   # tests that use the real embedding model (~10 s; downloads it 
 These are the rules that keep the project's numbers and answers trustworthy. Most came from a bug that was actually found; see [the adversarial review](reviews/adversarial-review.md).
 
 1. **Never tune on a held-out set.** Don't change a setting, prompt, regex or rule because of a result on `test.toml`, `abbrev.toml`, `realistic.toml`, `safety2.toml` or the judge calibration set. Tune on `dev.toml` (or scratch questions you make up), then check held-out once. If you've looked at a held-out failure and fixed it, that set is no longer held out for that fix, so say so in your PR.
-2. **The model never writes links or decides safety.** Don't add a feature where model output becomes a URL or decides whether to show 911/988. If you need a link, look it up in the index.
+2. **The answering model never writes links or controls the safety line.** Don't add a feature where model output becomes a URL. If you need a link, look it up in the index. Safety detection may use a classifier, but it must fail safe: the regex keeps working without it, and either detector alone can show the line.
 3. **Prefer a code fix to a prompt fix.** If a prompt change is the right fix, re-run the answer and faithfulness evals: the prompt hash changes, so old results no longer describe the current system.
 4. **Settings change → re-run the evals.** Anything in `config.py`, `retrieve.py`, `chunk.py` or the prompts can move the numbers. Paste the before/after into your PR.
 5. **Claude only through `run.py`, on the subscription.** No API key, no new SDK dependency, no tools for the model.
