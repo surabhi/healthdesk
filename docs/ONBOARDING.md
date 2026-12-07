@@ -177,7 +177,7 @@ Most apps call Claude through the paid API with an API key. healthdesk deliberat
 
 healthdesk calls it with strict settings: no tools (the model can't browse or run code), no plugins, no user settings, and a **JSON schema** that forces the reply into a fixed shape: `{"coverage": "full" | "partial" | "none", "answer_markdown": "..."}`. Code can check a fixed shape, while free text is much harder to check.
 
-One known wart: `claude -p` still adds a little context of its own (an agent preamble, the working folder, and the account email). The fix (`--bare`) needs an API key, so it's off-limits. Instead, the prompt says to ignore that context, and code deletes any email address from answers. This is documented openly in the README.
+One known wart: `claude -p` still adds a little context of its own (an agent preamble, the working folder, and the account email). The fix (`--bare`) needs an API key, so it's off-limits. Instead, the prompt says to ignore that context, and code deletes any email address from answers. This is documented openly in the README and ARCHITECTURE.md.
 
 healthdesk makes up to two kinds of call per question:
 
@@ -487,7 +487,7 @@ These are the rules that keep the project's numbers and answers trustworthy. Mos
 4. **Settings change → re-run the evals.** Anything in `config.py`, `retrieve.py`, `chunk.py` or the prompts can move the numbers. Paste the before/after into your PR.
 5. **Claude only through `run.py`, on the subscription.** No API key, no new SDK dependency, no tools for the model.
 6. **Nothing sensitive on disk by default.** Don't add logging or caching that writes questions to disk. `--save` is opt-in for a reason.
-7. **Document limits honestly.** This is a public portfolio project, not a production medical product. When something can't be fixed cheaply, adding it to the README's "What it can't answer" is a valid outcome. Never quietly hide a failure.
+7. **Document limits honestly.** This is a public portfolio project, not a production medical product. When something can't be fixed cheaply, adding it to "What it can't answer" in ARCHITECTURE.md is a valid outcome. Never quietly hide a failure.
 8. **Keep the comment style** (WHAT / WHY / WHO CALLS), and reference the review item or eval result that motivated a change.
 9. **Run `make check` before every commit.** Never commit `data/`, `output/` or `evals/results/`; they're gitignored.
 
@@ -508,7 +508,7 @@ You also need the [Claude Code CLI](https://docs.claude.com/en/docs/claude-code)
 
 Then:
 
-- Read the [README](../README.md) top to bottom and [sample-answers.md](sample-answers.md), which shows one example of each outcome.
+- Read the [README](../README.md), [ARCHITECTURE.md](ARCHITECTURE.md), [EVALUATION.md](EVALUATION.md) and [sample-answers.md](sample-answers.md), which shows one example of each outcome.
 - Ask three questions: one ordinary, one off-topic, one emergency-style.
 
   ```bash
@@ -552,7 +552,7 @@ Open a PR with a short description, the `make check` output, and before/after ev
 
 ## 10. Known limits
 
-These are known and documented; they're not surprises waiting for you. Details are in the README's "What it can't answer".
+These are known and documented; they're not surprises waiting for you. Details are in "What it can't answer" in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 - **Medicines:** no drug pages (they're licensed), so named drugs are refused or answered only at the level of a drug class.
 - **Lab results:** most single results ("high ALT") aren't explained.
@@ -615,7 +615,8 @@ These are known and documented; they're not surprises waiting for you. Details a
 
 | Doc | Read it for |
 |---|---|
-| [README.md](../README.md) | The public summary, all headline numbers, setup, limits |
+| [README.md](../README.md) | The one-screen public summary: headline numbers, diagram, top limits |
+| [USAGE.md](USAGE.md), [ARCHITECTURE.md](ARCHITECTURE.md), [EVALUATION.md](EVALUATION.md) | The detail moved out of the README: commands, design decisions, every eval result |
 | [docs/sample-answers.md](sample-answers.md) | Five real answers, one per outcome |
 | [docs/PLAN.md](PLAN.md) | The original design, decisions log, and what changed while building (§16) |
 | [docs/reviews/adversarial-review.md](reviews/adversarial-review.md) | Every bug found in review, and how each was fixed or documented |

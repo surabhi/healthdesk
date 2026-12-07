@@ -2,7 +2,7 @@
 
 _Created 2026-12-03 · v1.1 (2026-12-04): renamed to healthdesk; standalone project; MVP scope only; English only · Status: **MVP built 2026-12-04** (see §16 for results and what changed while building) · Uses the same `claude -p` pattern as the author's other projects but shares no code with them · **Audience: adults**_
 
-> **Reading this doc:** this is the original plan, kept and updated while building. Sections 0–12 describe what was planned; §16 records what changed during the build and the review that followed. Intermediate numbers in §16 are superseded: the current design, layout and results are in the [README](../README.md), and the review is in [reviews/adversarial-review.md](reviews/adversarial-review.md).
+> **Reading this doc:** this is the original plan, kept and updated while building. Sections 0–12 describe what was planned; §16 records what changed during the build and the review that followed. Intermediate numbers in §16 are superseded: the current design and layout are in [ARCHITECTURE.md](ARCHITECTURE.md), the results in [EVALUATION.md](EVALUATION.md), and the review is in [reviews/adversarial-review.md](reviews/adversarial-review.md).
 
 ## 0. MVP scope
 
